@@ -16,6 +16,7 @@ import (
 
 	"github.com/rhythm/truck-tracker/internal/api/middleware"
 	"github.com/rhythm/truck-tracker/internal/auth"
+	"github.com/rhythm/truck-tracker/internal/config"
 	"github.com/rhythm/truck-tracker/internal/store"
 )
 
@@ -31,6 +32,10 @@ type Deps struct {
 
 	// Optional Prometheus collector handler. If non-nil, mounted on /metrics.
 	MetricsHandler http.Handler
+
+	// AllowedOrigins is the browser Origin allowlist. Empty rejects every
+	// non-empty Origin. Requests with no Origin header are allowed.
+	AllowedOrigins []string
 }
 
 func NewRouter(d Deps) http.Handler {
@@ -40,8 +45,9 @@ func NewRouter(d Deps) http.Handler {
 	r.Use(chim.RealIP)
 	r.Use(middleware.RequestLogger(d.Log))
 	r.Use(chim.Recoverer)
+	r.Use(requireAllowedOrigin(d.AllowedOrigins))
 	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins:   []string{"*"},
+		AllowedOrigins:   d.AllowedOrigins,
 		AllowedMethods:   []string{"GET", "POST", "OPTIONS"},
 		AllowedHeaders:   []string{"Authorization", "Content-Type"},
 		AllowCredentials: false,
@@ -82,6 +88,20 @@ func NewRouter(d Deps) http.Handler {
 	})
 
 	return r
+}
+
+// requireAllowedOrigin rejects a non-empty Origin that is not on the list.
+// A missing Origin (native app, curl, health checks) is allowed.
+func requireAllowedOrigin(allowed []string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if config.OriginAllowed(r.Header.Get("Origin"), allowed) {
+				next.ServeHTTP(w, r)
+				return
+			}
+			writeErr(w, http.StatusForbidden, "origin not allowed")
+		})
+	}
 }
 
 // ---------------------------------------------------------------------------

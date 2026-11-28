@@ -93,7 +93,7 @@ func main() {
 	}()
 
 	// --- WebSocket hub ---
-	hub := ws.NewHub(b, cfg.AppJWTSecret, log, st, m)
+	hub := ws.NewHub(b, cfg.AppJWTSecret, log, st, m, cfg.AllowedOrigins)
 
 	// --- HTTP API ---
 	var metricsHandler http.Handler
@@ -108,6 +108,7 @@ func main() {
 		WSHandler:      hub,
 		Log:            log,
 		MetricsHandler: metricsHandler,
+		AllowedOrigins: cfg.AllowedOrigins,
 	})
 	httpSrv := &http.Server{
 		Addr:              cfg.HTTPAddr,
@@ -120,7 +121,7 @@ func main() {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		log.Info("http: listening", "addr", cfg.HTTPAddr, "metrics", cfg.MetricsEnabled)
+		log.Info("http: listening", "addr", cfg.HTTPAddr, "metrics", cfg.MetricsEnabled, "allowed_origins", cfg.AllowedOrigins)
 		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Error("http", "err", err)
 			cancel()
