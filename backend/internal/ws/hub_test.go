@@ -6,6 +6,8 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"sync"
 	"testing"
 	"time"
@@ -18,7 +20,39 @@ func testHub(t *testing.T) (*Hub, *bus.Bus) {
 	t.Helper()
 	b := bus.New()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	return NewHub(b, "test-secret", log, nil, nil), b
+	return NewHub(b, "test-secret", log, nil, nil, nil), b
+}
+
+func TestCheckOrigin(t *testing.T) {
+	b := bus.New()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	allowed := []string{
+		"https://trucktracker.rhythmarora.dev",
+		"http://localhost:8081",
+		"http://localhost:19006",
+	}
+	h := NewHub(b, "test-secret", log, nil, nil, allowed)
+
+	tests := []struct {
+		name   string
+		origin string
+		want   bool
+	}{
+		{name: "allowed", origin: "https://trucktracker.rhythmarora.dev", want: true},
+		{name: "disallowed", origin: "https://evil.example", want: false},
+		{name: "empty", origin: "", want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/v1/live", nil)
+			if tt.origin != "" {
+				req.Header.Set("Origin", tt.origin)
+			}
+			if got := h.up.CheckOrigin(req); got != tt.want {
+				t.Fatalf("CheckOrigin(%q) = %v, want %v", tt.origin, got, tt.want)
+			}
+		})
+	}
 }
 
 func newClient(devices ...string) *client {

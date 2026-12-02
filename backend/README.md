@@ -56,6 +56,18 @@ The server binds:
 - `http://localhost:8080` — REST + WebSocket
 - `tcp://localhost:5023`  — trackers
 
+## Origins
+
+`ALLOWED_ORIGINS` is a comma-separated list of browser origins allowed to call
+the HTTP API and open `/v1/live`. When it is unset, the server allows:
+
+- `https://trucktracker.rhythmarora.dev`
+- `http://localhost:8081` (Metro)
+- `http://localhost:19006` (Expo web)
+
+A request with no `Origin` header is allowed. That covers the native React
+Native app, curl, and health checks. Any other origin is rejected.
+
 ## Firebase setup
 
 1. Create a Firebase project, enable **Phone** sign-in method.

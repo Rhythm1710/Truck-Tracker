@@ -29,6 +29,12 @@ Trackers → Cellular → Go server (single binary, multi-goroutine)
 
 Each has its own README with the full setup.
 
+Browser clients must send an `Origin` listed in `ALLOWED_ORIGINS`
+(`backend/.env.example`). When that variable is unset, the API allows
+`https://trucktracker.rhythmarora.dev`, `http://localhost:8081`, and
+`http://localhost:19006`. The native app, curl, and health checks send no
+`Origin` header and stay allowed.
+
 ## Status
 
 - [x] Figma designs (Login / Home / Truck Detail)

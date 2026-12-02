@@ -25,6 +25,7 @@ import (
 
 	"github.com/rhythm/truck-tracker/internal/auth"
 	"github.com/rhythm/truck-tracker/internal/bus"
+	"github.com/rhythm/truck-tracker/internal/config"
 	"github.com/rhythm/truck-tracker/internal/metrics"
 	"github.com/rhythm/truck-tracker/internal/models"
 	"github.com/rhythm/truck-tracker/internal/store"
@@ -51,7 +52,8 @@ type Hub struct {
 	log     *slog.Logger
 	metrics *metrics.Metrics
 
-	up websocket.Upgrader
+	up             websocket.Upgrader
+	allowedOrigins []string
 
 	clientsMu sync.RWMutex
 	clients   map[*client]struct{}
@@ -69,26 +71,32 @@ type Hub struct {
 // deviceIDLister returns the device ids owned by a user.
 type deviceIDLister func(ctx context.Context, ownerID string) ([]string, error)
 
-func NewHub(b *bus.Bus, secret string, log *slog.Logger, st *store.Store, m *metrics.Metrics) *Hub {
+func NewHub(b *bus.Bus, secret string, log *slog.Logger, st *store.Store, m *metrics.Metrics, allowedOrigins []string) *Hub {
 	h := &Hub{
-		bus:           b,
-		store:         st,
-		secret:        secret,
-		log:           log,
-		metrics:       m,
-		clients:       make(map[*client]struct{}),
-		deviceRefresh: deviceRefreshInterval,
-		up: websocket.Upgrader{
-			ReadBufferSize:  1024,
-			WriteBufferSize: 1024,
-			// TODO: lock down origins in production.
-			CheckOrigin: func(*http.Request) bool { return true },
-		},
+		bus:            b,
+		store:          st,
+		secret:         secret,
+		log:            log,
+		metrics:        m,
+		clients:        make(map[*client]struct{}),
+		deviceRefresh:  deviceRefreshInterval,
+		allowedOrigins: append([]string(nil), allowedOrigins...),
+	}
+	h.up = websocket.Upgrader{
+		ReadBufferSize:  1024,
+		WriteBufferSize: 1024,
+		CheckOrigin:     h.originAllowed,
 	}
 	if st != nil {
 		h.listDeviceIDs = st.ListUserDeviceIDs
 	}
 	return h
+}
+
+// originAllowed accepts a missing Origin and rejects any other value that is
+// not on the hub allowlist. Browser upgrades send Origin; the native app does not.
+func (h *Hub) originAllowed(r *http.Request) bool {
+	return config.OriginAllowed(r.Header.Get("Origin"), h.allowedOrigins)
 }
 
 // startBusReader spins up the single fan-out goroutine, lazily on first

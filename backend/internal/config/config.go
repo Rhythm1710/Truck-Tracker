@@ -26,6 +26,12 @@ type Config struct {
 
 	LogLevel string `envconfig:"LOG_LEVEL" default:"info"`
 
+	// AllowedOrigins is the browser Origin allowlist for CORS and the live
+	// WebSocket. Comma-separated. Unset or blank uses the production site
+	// plus local Metro and Expo web origins. Requests with no Origin header
+	// are always allowed.
+	AllowedOrigins []string `envconfig:"ALLOWED_ORIGINS"`
+
 	// Optional: when true, mount /metrics. Default off in case the deploy is
 	// behind a shared LB and the operator wants to keep metrics private.
 	MetricsEnabled bool `envconfig:"METRICS_ENABLED" default:"true"`
@@ -61,8 +67,56 @@ func Load() (Config, error) {
 	if err := envconfig.Process("", &c); err != nil {
 		return Config{}, err
 	}
+	c.AllowedOrigins = normalizeOrigins(c.AllowedOrigins)
+	if len(c.AllowedOrigins) == 0 {
+		c.AllowedOrigins = defaultAllowedOrigins()
+	}
 	if err := c.Validate(); err != nil {
 		return Config{}, err
 	}
 	return c, nil
+}
+
+// defaultAllowedOrigins is the allowlist when ALLOWED_ORIGINS is unset.
+func defaultAllowedOrigins() []string {
+	return []string{
+		"https://trucktracker.rhythmarora.dev",
+		"http://localhost:8081",
+		"http://localhost:19006",
+	}
+}
+
+// normalizeOrigins trims entries and drops blanks left by a trailing comma.
+func normalizeOrigins(in []string) []string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(in))
+	for _, o := range in {
+		o = strings.TrimSpace(o)
+		if o == "" {
+			continue
+		}
+		out = append(out, o)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// OriginAllowed reports whether origin may call the API or upgrade /v1/live.
+// A blank origin is allowed (native app, curl, health checks). Any other
+// value must match an allowlist entry exactly, ignoring case.
+func OriginAllowed(origin string, allowed []string) bool {
+	origin = strings.TrimSpace(origin)
+	if origin == "" {
+		return true
+	}
+	for _, a := range allowed {
+		if strings.EqualFold(origin, strings.TrimSpace(a)) {
+			return true
+		}
+	}
+	return false
 }
