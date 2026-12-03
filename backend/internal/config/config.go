@@ -35,6 +35,12 @@ type Config struct {
 	// Optional: when true, mount /metrics. Default off in case the deploy is
 	// behind a shared LB and the operator wants to keep metrics private.
 	MetricsEnabled bool `envconfig:"METRICS_ENABLED" default:"true"`
+
+	// Stop detection. A truck is stopped when its fixes stay within
+	// StopRadiusMeters of the dwell centroid for at least StopMinDuration.
+	// Zero uses 50 m and 5 minutes.
+	StopRadiusMeters float64       `envconfig:"STOP_RADIUS_METERS" default:"50"`
+	StopMinDuration  time.Duration `envconfig:"STOP_MIN_DURATION" default:"5m"`
 }
 
 // SlogLevel converts the LogLevel string to a slog.Level, defaulting to Info.
@@ -57,6 +63,12 @@ func (c Config) Validate() error {
 	}
 	if c.AppJWTTTL < time.Minute {
 		return errors.New("APP_JWT_TTL must be ≥ 1m")
+	}
+	if c.StopRadiusMeters < 0 {
+		return errors.New("STOP_RADIUS_METERS must be ≥ 0")
+	}
+	if c.StopMinDuration < 0 {
+		return errors.New("STOP_MIN_DURATION must be ≥ 0")
 	}
 	return nil
 }

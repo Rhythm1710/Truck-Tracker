@@ -31,6 +31,17 @@ func TestValidate_RejectsShortTTL(t *testing.T) {
 	}
 }
 
+func TestValidate_RejectsNegativeStopRadius(t *testing.T) {
+	c := Config{
+		AppJWTSecret:     strings.Repeat("x", 32),
+		AppJWTTTL:        time.Hour,
+		StopRadiusMeters: -1,
+	}
+	if err := c.Validate(); err == nil {
+		t.Fatal("expected error for negative stop radius")
+	}
+}
+
 func TestValidate_AcceptsGood(t *testing.T) {
 	c := Config{
 		AppJWTSecret: strings.Repeat("x", 32),
@@ -77,6 +88,32 @@ func TestLoad_ParsesAllowedOrigins(t *testing.T) {
 	want := []string{"https://app.example", "http://localhost:3000"}
 	if !slices.Equal(cfg.AllowedOrigins, want) {
 		t.Fatalf("AllowedOrigins = %#v, want %#v", cfg.AllowedOrigins, want)
+	}
+}
+
+func TestLoad_StopDetectionDefaults(t *testing.T) {
+	testConfigEnv(t)
+	t.Setenv("ALLOWED_ORIGINS", "")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.StopRadiusMeters != 50 {
+		t.Fatalf("StopRadiusMeters = %v, want 50", cfg.StopRadiusMeters)
+	}
+	if cfg.StopMinDuration != 5*time.Minute {
+		t.Fatalf("StopMinDuration = %s, want 5m", cfg.StopMinDuration)
+	}
+
+	t.Setenv("STOP_RADIUS_METERS", "75")
+	t.Setenv("STOP_MIN_DURATION", "2m")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.StopRadiusMeters != 75 || cfg.StopMinDuration != 2*time.Minute {
+		t.Fatalf("override = %v %s", cfg.StopRadiusMeters, cfg.StopMinDuration)
 	}
 }
 

@@ -2,6 +2,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -17,13 +18,26 @@ import (
 	"github.com/rhythm/truck-tracker/internal/api/middleware"
 	"github.com/rhythm/truck-tracker/internal/auth"
 	"github.com/rhythm/truck-tracker/internal/config"
+	"github.com/rhythm/truck-tracker/internal/models"
 	"github.com/rhythm/truck-tracker/internal/store"
 )
 
 const maxAuthBody = 8 * 1024 // 8 KiB cap on /auth/exchange POST body.
 
+// storeReader is the data the HTTP handlers use. *store.Store implements it.
+type storeReader interface {
+	EnsureUserByPhone(ctx context.Context, phone string) (string, error)
+	ListTrucks(ctx context.Context, ownerID string) ([]models.TruckSummary, error)
+	GetTruck(ctx context.Context, ownerID, deviceID string) (models.TruckSummary, error)
+	ListPositionHistory(ctx context.Context, ownerID, deviceID string, from, to time.Time, limit int) ([]models.Position, error)
+	ListTrips(ctx context.Context, ownerID, deviceID string, from, to time.Time, limit int) ([]models.Trip, error)
+	ListStops(ctx context.Context, ownerID, deviceID string, from, to time.Time, limit int) ([]models.Stop, error)
+}
+
+var _ storeReader = (*store.Store)(nil)
+
 type Deps struct {
-	Store        *store.Store
+	Store        storeReader
 	Firebase     *auth.Firebase
 	AppJWTSecret string
 	AppJWTTTL    time.Duration
@@ -83,6 +97,8 @@ func NewRouter(d Deps) http.Handler {
 				r.Get("/trucks", d.listTrucksHandler())
 				r.Get("/trucks/{id}", d.getTruckHandler())
 				r.Get("/trucks/{id}/history", d.historyHandler())
+				r.Get("/trucks/{id}/trips", d.tripsHandler())
+				r.Get("/trucks/{id}/stops", d.stopsHandler())
 			})
 		})
 	})
@@ -229,6 +245,66 @@ func (d Deps) historyHandler() http.HandlerFunc {
 		}
 		writeJSON(w, http.StatusOK, positions)
 	}
+}
+
+func (d Deps) tripsHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		owner, id, from, to, limit, ok := d.truckWindow(w, r)
+		if !ok {
+			return
+		}
+		trips, err := d.Store.ListTrips(r.Context(), owner, id, from, to, limit)
+		if errors.Is(err, store.ErrNotFound) {
+			writeErr(w, http.StatusNotFound, "not found")
+			return
+		}
+		if err != nil {
+			middleware.LogFrom(r.Context()).Error("api: trips", "id", id, "err", err)
+			writeErr(w, http.StatusInternalServerError, "internal")
+			return
+		}
+		writeJSON(w, http.StatusOK, trips)
+	}
+}
+
+func (d Deps) stopsHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		owner, id, from, to, limit, ok := d.truckWindow(w, r)
+		if !ok {
+			return
+		}
+		stops, err := d.Store.ListStops(r.Context(), owner, id, from, to, limit)
+		if errors.Is(err, store.ErrNotFound) {
+			writeErr(w, http.StatusNotFound, "not found")
+			return
+		}
+		if err != nil {
+			middleware.LogFrom(r.Context()).Error("api: stops", "id", id, "err", err)
+			writeErr(w, http.StatusInternalServerError, "internal")
+			return
+		}
+		writeJSON(w, http.StatusOK, stops)
+	}
+}
+
+// truckWindow reads the authenticated user, the truck id, and the from/to/limit
+// query. ok is false when the response is already written.
+func (d Deps) truckWindow(w http.ResponseWriter, r *http.Request) (owner, id string, from, to time.Time, limit int, ok bool) {
+	claims, _ := middleware.ClaimsFrom(r.Context())
+	id = chi.URLParam(r, "id")
+	if id == "" {
+		writeErr(w, http.StatusBadRequest, "missing id")
+		return
+	}
+	now := time.Now().UTC()
+	from = parseTime(r.URL.Query().Get("from"), now.Add(-24*time.Hour))
+	to = parseTime(r.URL.Query().Get("to"), now)
+	if !from.Before(to) {
+		writeErr(w, http.StatusBadRequest, "from must be before to")
+		return
+	}
+	limit = parseInt(r.URL.Query().Get("limit"), 100)
+	return claims.UserID, id, from, to, limit, true
 }
 
 // ---------------------------------------------------------------------------

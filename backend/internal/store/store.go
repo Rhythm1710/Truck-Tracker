@@ -86,22 +86,22 @@ func (s *Store) EnsureUserByPhone(ctx context.Context, phone string) (string, er
 // Positions (writer — called from the bus subscriber)
 // ---------------------------------------------------------------------------
 
-// SavePosition writes one GPS fix. If DeviceID isn't set on the position,
-// we resolve it via IMEI.
-func (s *Store) SavePosition(ctx context.Context, p models.Position) error {
+// SavePosition writes one GPS fix and returns the device id it was stored
+// under. If DeviceID isn't set on the position, we resolve it via IMEI.
+func (s *Store) SavePosition(ctx context.Context, p models.Position) (string, error) {
 	if p.DeviceID == "" {
 		if p.IMEI == "" {
-			return errors.New("position has neither DeviceID nor IMEI")
+			return "", errors.New("position has neither DeviceID nor IMEI")
 		}
 		var devID string
 		err := s.pool.QueryRow(ctx,
 			`SELECT id FROM devices WHERE imei = $1`, p.IMEI,
 		).Scan(&devID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return fmt.Errorf("device with imei=%s not registered", p.IMEI)
+			return "", fmt.Errorf("device with imei=%s not registered", p.IMEI)
 		}
 		if err != nil {
-			return err
+			return "", err
 		}
 		p.DeviceID = devID
 	}
@@ -111,7 +111,10 @@ func (s *Store) SavePosition(ctx context.Context, p models.Position) error {
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 		p.DeviceID, p.Lat, p.Lng, p.SpeedKmh, p.Heading, p.Ignition, p.DeviceAt, p.RecvAt,
 	)
-	return err
+	if err != nil {
+		return "", err
+	}
+	return p.DeviceID, nil
 }
 
 // ---------------------------------------------------------------------------

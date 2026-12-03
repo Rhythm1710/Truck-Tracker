@@ -12,7 +12,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../App';
-import { getTruck } from '../lib/api';
+import { getStops, getTrips, getTruck } from '../lib/api';
 import { statusFromPosition, formatRelativeTime } from '../lib/types';
 import { useLivePositions } from '../hooks/useLivePositions';
 import { getMappls, isMapplsReady } from '../lib/mappls';
@@ -45,6 +45,30 @@ export function TruckDetailScreen({ route, navigation }: Props) {
     queryFn: () => getTruck(truckId),
     refetchInterval: 30_000, // safety net if WS drops
   });
+
+  const recentWindow = () => {
+    const to = new Date();
+    const from = new Date(to.getTime() - 24 * 60 * 60 * 1000);
+    return { from: from.toISOString(), to: to.toISOString() };
+  };
+  const { data: trips } = useQuery({
+    queryKey: ['truck', truckId, 'trips'],
+    queryFn: () => {
+      const w = recentWindow();
+      return getTrips(truckId, w.from, w.to);
+    },
+    refetchInterval: 60_000,
+  });
+  const { data: stops } = useQuery({
+    queryKey: ['truck', truckId, 'stops'],
+    queryFn: () => {
+      const w = recentWindow();
+      return getStops(truckId, w.from, w.to);
+    },
+    refetchInterval: 60_000,
+  });
+  const latestTrip = trips?.[0];
+  const latestStop = stops?.[0];
 
   const status = statusFromPosition(truck?.latest);
 
@@ -126,6 +150,28 @@ export function TruckDetailScreen({ route, navigation }: Props) {
               <Stat label="Updated" value={formatRelativeTime(truck.latest?.at)} />
               <Stat label="Heading" value={formatHeading(truck.latest?.heading)} />
             </View>
+            {(latestTrip || latestStop) && (
+              <View style={styles.activity}>
+                {latestTrip ? (
+                  <Text style={styles.activityLine}>
+                    {latestTrip.open ? 'Current trip' : 'Last trip'}
+                    {' · '}
+                    {formatDistance(latestTrip.distanceM)}
+                    {' · '}
+                    {formatDuration(latestTrip.durationSec)}
+                    {' · avg '}
+                    {Math.round(latestTrip.avgSpeed)} km/h
+                  </Text>
+                ) : null}
+                {latestStop ? (
+                  <Text style={styles.activityLine}>
+                    {latestStop.open ? 'Stop' : 'Last stop'}
+                    {' · '}
+                    {formatDuration(latestStop.durationSec)}
+                  </Text>
+                ) : null}
+              </View>
+            )}
           </>
         )}
       </View>
@@ -258,6 +304,22 @@ function formatHeading(heading: number | undefined): string {
   return `${Math.round(heading)}°`;
 }
 
+function formatDistance(meters: number): string {
+  if (!Number.isFinite(meters) || meters < 1000) {
+    return `${Math.max(0, Math.round(meters || 0))} m`;
+  }
+  return `${(meters / 1000).toFixed(1)} km`;
+}
+
+function formatDuration(sec: number): string {
+  const mins = Math.max(0, Math.round((Number.isFinite(sec) ? sec : 0) / 60));
+  if (mins < 60) return `${mins} min`;
+  const hours = Math.floor(mins / 60);
+  const rem = mins % 60;
+  if (rem === 0) return `${hours} hr`;
+  return `${hours} hr ${rem} min`;
+}
+
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.stat}>
@@ -339,6 +401,8 @@ const styles = StyleSheet.create({
   ignitionUnknown: { fontWeight: fontWeight.medium, color: colors.textSecondary },
 
   stats: { flexDirection: 'row', gap: 10 },
+  activity: { marginTop: spacing.lg, gap: 4 },
+  activityLine: { fontSize: fontSize.body, fontWeight: fontWeight.medium, color: colors.textPrimary },
   stat: { flex: 1, backgroundColor: colors.surfaceAlt, borderRadius: 14, padding: spacing.md },
   statLabel: { fontSize: fontSize.caption, fontWeight: fontWeight.medium, color: colors.textSecondary, marginBottom: 4 },
   statValue: { fontSize: 17, fontWeight: fontWeight.bold, letterSpacing: -0.3, color: colors.textPrimary },
