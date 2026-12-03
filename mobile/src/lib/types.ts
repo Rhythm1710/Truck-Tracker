@@ -36,6 +36,35 @@ export interface ExchangeResponse {
   expiresAt: string;
 }
 
+/** A dwell. `open` is true until a later fix leaves the radius. */
+export interface Stop {
+  id: string;
+  deviceId: string;
+  start: string;
+  end: string;
+  lat: number;
+  lng: number;
+  durationSec: number;
+  open: boolean;
+}
+
+/** Movement between stops. Speeds are km/h, distance is meters. */
+export interface Trip {
+  id: string;
+  deviceId: string;
+  start: string;
+  end: string;
+  startLat: number;
+  startLng: number;
+  endLat: number;
+  endLng: number;
+  distanceM: number;
+  durationSec: number;
+  maxSpeed: number;
+  avgSpeed: number;
+  open: boolean;
+}
+
 export type WSMessage =
   | { type: 'position'; data: Position };
 

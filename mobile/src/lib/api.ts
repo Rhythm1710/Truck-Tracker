@@ -3,7 +3,7 @@
  */
 import { useAuthStore } from '../store/auth';
 import { env } from './env';
-import type { ExchangeResponse, TruckSummary, Position } from './types';
+import type { ExchangeResponse, TruckSummary, Position, Trip, Stop } from './types';
 
 const BASE_URL = env.API_BASE.replace(/\/$/, '');
 
@@ -54,6 +54,20 @@ export function getTruck(id: string) {
 export function getHistory(id: string, fromISO: string, toISO: string, limit = 500) {
   const params = new URLSearchParams({ from: fromISO, to: toISO, limit: String(limit) });
   return request<Position[]>(`/v1/trucks/${encodeURIComponent(id)}/history?${params}`);
+}
+
+function windowQuery(fromISO: string, toISO: string, limit: number) {
+  return new URLSearchParams({ from: fromISO, to: toISO, limit: String(limit) });
+}
+
+export function getTrips(id: string, fromISO: string, toISO: string, limit = 20) {
+  const params = windowQuery(fromISO, toISO, limit);
+  return request<Trip[]>(`/v1/trucks/${encodeURIComponent(id)}/trips?${params}`);
+}
+
+export function getStops(id: string, fromISO: string, toISO: string, limit = 20) {
+  const params = windowQuery(fromISO, toISO, limit);
+  return request<Stop[]>(`/v1/trucks/${encodeURIComponent(id)}/stops?${params}`);
 }
 
 // --- WS URL helper ---

@@ -37,6 +37,7 @@ import (
 	"github.com/rhythm/truck-tracker/internal/protocol/gt06"
 	"github.com/rhythm/truck-tracker/internal/store"
 	"github.com/rhythm/truck-tracker/internal/tcp"
+	"github.com/rhythm/truck-tracker/internal/tripdetect"
 	"github.com/rhythm/truck-tracker/internal/ws"
 )
 
@@ -76,19 +77,31 @@ func main() {
 	// --- Position Bus ---
 	b := bus.NewWithMetrics(m)
 
-	// Subscribe a store-writer to persist every position.
+	// Subscribe a store-writer to persist every position, then fold it into
+	// stops and trips for that truck.
+	eng := tripdetect.NewEngine(tripdetect.Config{
+		RadiusMeters: cfg.StopRadiusMeters,
+		MinDuration:  cfg.StopMinDuration,
+	}, st)
+	log.Info("trips: detection", "radius_m", cfg.StopRadiusMeters, "min_duration", cfg.StopMinDuration.String())
+
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
 		ws.SubscribeBus(ctx, b, func(p models.Position) {
 			start := time.Now()
-			if err := st.SavePosition(ctx, p); err != nil {
+			deviceID, err := st.SavePosition(ctx, p)
+			if err != nil {
 				log.Error("store: save position", "imei", p.IMEI, "err", err)
 				m.PositionSaveErrors.Inc()
 				return
 			}
 			m.PositionSaveDuration.Observe(time.Since(start).Seconds())
+			p.DeviceID = deviceID
+			if err := eng.Observe(ctx, p); err != nil {
+				log.Error("trips: update", "device_id", deviceID, "imei", p.IMEI, "err", err)
+			}
 		})
 	}()
 
