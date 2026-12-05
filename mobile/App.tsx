@@ -20,6 +20,7 @@ import auth from '@react-native-firebase/auth';
 import { LoginScreen } from './src/screens/Login';
 import { HomeScreen } from './src/screens/Home';
 import { TruckDetailScreen } from './src/screens/TruckDetail';
+import { AlertsScreen } from './src/screens/Alerts';
 import { useAuthStore, hydrateAuth } from './src/store/auth';
 import { initMappls } from './src/lib/mappls';
 import { assertEnv } from './src/lib/env';
@@ -37,6 +38,7 @@ const queryClient = new QueryClient({
 export type RootStackParamList = {
   Login: undefined;
   Home: undefined;
+  Alerts: undefined;
   TruckDetail: { truckId: string; plate: string };
 };
 
@@ -67,6 +69,11 @@ export default function App() {
               ) : (
                 <>
                   <Stack.Screen name="Home" component={HomeScreen} />
+                  <Stack.Screen
+                    name="Alerts"
+                    component={AlertsScreen}
+                    options={{ animation: 'slide_from_right' }}
+                  />
                   <Stack.Screen
                     name="TruckDetail"
                     component={TruckDetailScreen}

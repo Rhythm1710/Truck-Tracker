@@ -207,9 +207,11 @@ func (d *Decoder) parseLocation(proto byte, body []byte, serial uint16) (protoco
 	pos.RecvAt = time.Now().UTC()
 
 	// PT06-specific tail right after LBS: ACC + report_mode + GPS retx.
+	// The ACC byte is a real ignition flag, unlike the course-status bit
+	// which is only valid when bit 6 is set.
 	if proto == protoLocationP && len(body) >= want+3 {
-		acc := body[want] == 0x01
-		pos.Ignition = acc
+		pos.Ignition = body[want] == 0x01
+		pos.IgnitionKnown = true
 		// body[want+1] = data reporting mode (ignored)
 		// body[want+2] = GPS re-transmission flag (ignored for now)
 	}
@@ -262,8 +264,10 @@ func (d *Decoder) parseAlarm(proto byte, body []byte, serial uint16) (protocol.F
 	statusOff := gpsCoreLen + 1 + lbsLen
 	st := decodeStatus(body[statusOff], body[statusOff+1], body[statusOff+2], body[statusOff+3], body[statusOff+4])
 
-	// Use the terminal info's ACC bit to set ignition on the position.
+	// Terminal info always carries the ACC bit, so ignition is known here
+	// even when the GPS course-status bit was not valid.
 	pos.Ignition = st.ACCHigh
+	pos.IgnitionKnown = true
 
 	return protocol.Frame{
 		Kind:     protocol.FrameAlarm,
@@ -320,17 +324,20 @@ func decodeGPSCore(b []byte) (models.Position, error) {
 	}
 
 	// Ignition from BYTE_1 bit7 (only valid when bit6 = 1, per spec note).
-	ignition := (csByte1&0x40 != 0) && (csByte1&0x80 != 0)
+	// Bit 6 clear means the ping has no ignition flag; callers then use speed.
+	ignitionKnown := csByte1&0x40 != 0
+	ignition := ignitionKnown && (csByte1&0x80 != 0)
 
 	// (We discard MCC/MNC/LAC/CellID — could be useful later for LBS fallback.)
 
 	return models.Position{
-		Lat:      lat,
-		Lng:      lng,
-		SpeedKmh: speed,
-		Heading:  course,
-		Ignition: ignition,
-		DeviceAt: deviceAt,
+		Lat:           lat,
+		Lng:           lng,
+		SpeedKmh:      speed,
+		Heading:       course,
+		Ignition:      ignition,
+		IgnitionKnown: ignitionKnown,
+		DeviceAt:      deviceAt,
 	}, nil
 }
 

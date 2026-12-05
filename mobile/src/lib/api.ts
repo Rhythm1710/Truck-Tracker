@@ -3,7 +3,7 @@
  */
 import { useAuthStore } from '../store/auth';
 import { env } from './env';
-import type { ExchangeResponse, TruckSummary, Position, Trip, Stop } from './types';
+import type { ExchangeResponse, TruckSummary, Position, Trip, Stop, FleetAlert } from './types';
 
 const BASE_URL = env.API_BASE.replace(/\/$/, '');
 
@@ -68,6 +68,14 @@ export function getTrips(id: string, fromISO: string, toISO: string, limit = 20)
 export function getStops(id: string, fromISO: string, toISO: string, limit = 20) {
   const params = windowQuery(fromISO, toISO, limit);
   return request<Stop[]>(`/v1/trucks/${encodeURIComponent(id)}/stops?${params}`);
+}
+
+export function listAlerts(limit = 50) {
+  return request<FleetAlert[]>(`/v1/alerts?limit=${limit}`);
+}
+
+export function acknowledgeAlert(id: string) {
+  return request<FleetAlert>(`/v1/alerts/${encodeURIComponent(id)}/ack`, { method: 'POST' });
 }
 
 // --- WS URL helper ---

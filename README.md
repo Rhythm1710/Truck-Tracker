@@ -40,6 +40,7 @@ Browser clients must send an `Origin` listed in `ALLOWED_ORIGINS`
 - [x] Figma designs (Login / Home / Truck Detail)
 - [x] ADR-001 architecture
 - [x] Backend scaffold (chi, pgx/sqlc, gorilla/websocket, firebase-admin)
+- [x] Geofence, idle, and over-speed alerts
 - [x] Mobile scaffold (RN + TS, react-query, zustand, Firebase Phone Auth)
 - [ ] Pictor PS10a/PT06 protocol body parsers (blocked on docs)
 - [ ] `sqlc generate` (run after first `go mod tidy`)
