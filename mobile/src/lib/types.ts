@@ -14,6 +14,8 @@ export interface Position {
   speed: number;        // km/h
   heading: number;      // degrees
   ignition: boolean;
+  /** False or absent when the tracker did not send an ACC/ignition bit. */
+  ignitionKnown?: boolean;
   deviceAt: string;     // RFC 3339 timestamp from the tracker
   at: string;           // RFC 3339 timestamp from the server
 }
@@ -63,6 +65,30 @@ export interface Trip {
   maxSpeed: number;
   avgSpeed: number;
   open: boolean;
+}
+
+/** One geofence, idle, or over-speed episode. */
+export interface FleetAlert {
+  id: string;
+  deviceId: string;
+  plate?: string;
+  type: 'geofence_enter' | 'geofence_exit' | 'idle' | 'overspeed' | string;
+  at: string;
+  details: AlertDetails;
+  acknowledged: boolean;
+}
+
+export interface AlertDetails {
+  geofenceId?: string;
+  geofenceName?: string;
+  lat?: number;
+  lng?: number;
+  radiusM?: number;
+  speed?: number;
+  limitKmh?: number;
+  durationSec?: number;
+  /** True when idle used speed ≈ 0 because the ping had no ignition flag. */
+  speedFallback?: boolean;
 }
 
 export type WSMessage =

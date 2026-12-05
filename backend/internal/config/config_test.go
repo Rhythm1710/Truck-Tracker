@@ -91,6 +91,56 @@ func TestLoad_ParsesAllowedOrigins(t *testing.T) {
 	}
 }
 
+func TestValidate_RejectsNegativeAlertSettings(t *testing.T) {
+	base := Config{
+		AppJWTSecret: strings.Repeat("x", 32),
+		AppJWTTTL:    time.Hour,
+	}
+	cases := []Config{
+		{IdleRadiusMeters: -1},
+		{IdleMinDuration: -time.Second},
+		{IdleMaxSpeedKmh: -1},
+		{OverspeedKmh: -1},
+	}
+	for _, bad := range cases {
+		c := base
+		c.IdleRadiusMeters = bad.IdleRadiusMeters
+		c.IdleMinDuration = bad.IdleMinDuration
+		c.IdleMaxSpeedKmh = bad.IdleMaxSpeedKmh
+		c.OverspeedKmh = bad.OverspeedKmh
+		if err := c.Validate(); err == nil {
+			t.Fatalf("expected error for %+v", bad)
+		}
+	}
+}
+
+func TestLoad_AlertDefaults(t *testing.T) {
+	testConfigEnv(t)
+	t.Setenv("ALLOWED_ORIGINS", "")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.IdleRadiusMeters != 50 || cfg.IdleMinDuration != 10*time.Minute || cfg.IdleMaxSpeedKmh != 1 || cfg.OverspeedKmh != 80 {
+		t.Fatalf("defaults = radius %v min %s speed %v limit %v",
+			cfg.IdleRadiusMeters, cfg.IdleMinDuration, cfg.IdleMaxSpeedKmh, cfg.OverspeedKmh)
+	}
+
+	t.Setenv("IDLE_RADIUS_METERS", "40")
+	t.Setenv("IDLE_MIN_DURATION", "15m")
+	t.Setenv("IDLE_MAX_SPEED_KMH", "2")
+	t.Setenv("OVERSPEED_KMH", "60")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.IdleRadiusMeters != 40 || cfg.IdleMinDuration != 15*time.Minute || cfg.IdleMaxSpeedKmh != 2 || cfg.OverspeedKmh != 60 {
+		t.Fatalf("override = radius %v min %s speed %v limit %v",
+			cfg.IdleRadiusMeters, cfg.IdleMinDuration, cfg.IdleMaxSpeedKmh, cfg.OverspeedKmh)
+	}
+}
+
 func TestLoad_StopDetectionDefaults(t *testing.T) {
 	testConfigEnv(t)
 	t.Setenv("ALLOWED_ORIGINS", "")

@@ -24,7 +24,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { getAuth, signOut } from '@react-native-firebase/auth';
 
 import type { RootStackParamList } from '../../App';
-import { listTrucks } from '../lib/api';
+import { listAlerts, listTrucks } from '../lib/api';
 import { statusFromPosition } from '../lib/types';
 import type { TruckSummary } from '../lib/types';
 import { useLive } from '../lib/LiveProvider';
@@ -47,6 +47,11 @@ export function HomeScreen({ navigation }: Props) {
     queryKey: ['trucks'],
     queryFn: listTrucks,
   });
+  const { data: alerts } = useQuery({
+    queryKey: ['alerts'],
+    queryFn: () => listAlerts(),
+  });
+  const unacked = (alerts ?? []).filter((a) => !a.acknowledged).length;
 
   const handleLogout = useCallback(() => {
     haptics.tap();
@@ -119,6 +124,22 @@ export function HomeScreen({ navigation }: Props) {
           <Text style={styles.logoutText} maxFontSizeMultiplier={1.2}>Sign out</Text>
         </Pressable>
       </View>
+
+      <Pressable
+        onPress={() => { haptics.tap(); navigation.navigate('Alerts'); }}
+        accessibilityRole="button"
+        accessibilityLabel={unacked > 0 ? `${unacked} new alerts` : 'Alerts'}
+        style={({ pressed }) => [styles.alertsRow, pressed && styles.pressed]}
+      >
+        <Text style={styles.alertsLabel} maxFontSizeMultiplier={1.2}>Alerts</Text>
+        {unacked > 0 ? (
+          <View style={styles.alertsBadge}>
+            <Text style={styles.alertsBadgeText} maxFontSizeMultiplier={1.2}>{unacked}</Text>
+          </View>
+        ) : null}
+        <View style={{ flex: 1 }} />
+        <Text style={styles.alertsChevron} maxFontSizeMultiplier={1.2}>›</Text>
+      </Pressable>
 
       <View style={styles.summary}>
         <Pill label={`${counts.running} Running`} color={colors.statusRunning} />
@@ -270,6 +291,29 @@ const styles = StyleSheet.create({
   },
   logoutBtnPressed: { opacity: 0.7 },
   logoutText: { color: colors.textPrimary, fontSize: fontSize.body, fontWeight: fontWeight.semibold },
+
+  alertsRow: {
+    minHeight: minTouchTarget,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing['2xl'],
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  alertsLabel: { fontSize: fontSize.bodyLg, fontWeight: fontWeight.semibold, color: colors.textPrimary },
+  alertsBadge: {
+    minWidth: 24,
+    height: 24,
+    paddingHorizontal: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.statusStopped,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  alertsBadgeText: { color: '#fff', fontSize: fontSize.small, fontWeight: fontWeight.bold },
+  alertsChevron: { fontSize: 22, color: colors.textSecondary, fontWeight: fontWeight.semibold },
 
   summary: {
     flexDirection: 'row',

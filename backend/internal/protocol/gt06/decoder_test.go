@@ -101,9 +101,12 @@ func TestDecoder_Location_PS10A_AppendixB(t *testing.T) {
 	if p.Heading != 143 {
 		t.Errorf("course = %v, want 143", p.Heading)
 	}
-	// Ignition: BYTE_1 bit6=0 → must be false
+	// Ignition: BYTE_1 bit6=0 → flag is absent, not a known engine-off.
 	if p.Ignition {
 		t.Errorf("ignition = true, want false (bit6 off)")
+	}
+	if p.IgnitionKnown {
+		t.Errorf("ignitionKnown = true, want false (bit6 off)")
 	}
 }
 
