@@ -23,7 +23,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getIdToken, FirebaseAuthTypes } from '@react-native-firebase/auth';
 
-import { colors, fontSize, fontWeight, radius, spacing } from '../theme';
+import { colors, font, fontSize, fontWeight, radius, spacing } from '../theme';
 import { exchangeFirebaseToken } from '../lib/api';
 import { useAuthStore } from '../store/auth';
 import { OTPInput } from '../components/OTPInput';
@@ -272,7 +272,7 @@ const styles = StyleSheet.create({
   iconBox: {
     width: 96, height: 96, backgroundColor: colors.primary, borderRadius: radius['2xl'],
     alignItems: 'center', justifyContent: 'center',
-    shadowColor: '#1E40AF',
+    shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.22,
     shadowRadius: 20,
@@ -281,26 +281,27 @@ const styles = StyleSheet.create({
   iconEmoji: { fontSize: 52 },
   title: {
     marginTop: 28,
+    fontFamily: font.bold,
     fontSize: fontSize.displayLg,
     fontWeight: fontWeight.bold,
     letterSpacing: -1.2,
     lineHeight: 40,
     color: colors.textPrimary,
   },
-  subtitle: { fontSize: fontSize.subtitle, lineHeight: 24, color: colors.textSecondary, marginTop: 6 },
-  sent: { fontSize: fontSize.body, color: colors.textSecondary, marginTop: 6 },
-  label: { fontSize: fontSize.bodyLg, fontWeight: fontWeight.semibold, color: colors.textPrimary, marginBottom: spacing.md },
+  subtitle: { fontFamily: font.regular, fontSize: fontSize.subtitle, lineHeight: 24, color: colors.textSecondary, marginTop: 6 },
+  sent: { fontFamily: font.regular, fontSize: fontSize.body, color: colors.textSecondary, marginTop: 6 },
+  label: { fontFamily: font.semibold, fontSize: fontSize.bodyLg, fontWeight: fontWeight.semibold, color: colors.textPrimary, marginBottom: spacing.md },
   input: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surfaceAlt,
     borderRadius: radius.lg, borderWidth: 2, borderColor: colors.border,
     paddingHorizontal: spacing.xl, minHeight: 64, gap: spacing.md,
   },
-  countryCode: { fontSize: fontSize.titleLg, fontWeight: fontWeight.semibold, color: colors.textPrimary },
+  countryCode: { fontFamily: font.semibold, fontSize: fontSize.titleLg, fontWeight: fontWeight.semibold, color: colors.textPrimary },
   inputDivider: { width: 2, height: 28, backgroundColor: colors.divider },
-  inputField: { flex: 1, fontSize: fontSize.titleLg, fontWeight: fontWeight.medium, color: colors.textPrimary, padding: 0 },
+  inputField: { flex: 1, fontFamily: font.medium, fontSize: fontSize.titleLg, fontWeight: fontWeight.medium, color: colors.textPrimary, padding: 0 },
   error: {
     marginTop: spacing.md,
-    color: colors.statusStopped,
+    color: colors.red,
     fontSize: fontSize.body,
     fontWeight: fontWeight.medium,
   },
@@ -311,7 +312,7 @@ const styles = StyleSheet.create({
   },
   btnPressed: { opacity: 0.9 },
   btnDisabled: { opacity: 0.7 },
-  btnText: { color: '#fff', fontSize: fontSize.title, fontWeight: fontWeight.bold },
+  btnText: { color: '#fff', fontFamily: font.bold, fontSize: fontSize.title, fontWeight: fontWeight.bold },
   btnTextLogin: { letterSpacing: -0.3 },
   linkBtn: { alignItems: 'center', justifyContent: 'center', height: 48, marginTop: spacing.sm },
   linkText: { fontSize: fontSize.bodyLg, color: colors.textSecondary, fontWeight: fontWeight.medium },

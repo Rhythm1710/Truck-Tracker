@@ -7,13 +7,22 @@
  *     short pulse is indistinguishable from "light impact" haptics.
  *   - We can swap to the proper haptics lib later without changing callers.
  */
-import { Vibration } from 'react-native';
+import { Platform, Vibration } from 'react-native';
+
+function pulse(pattern: number | number[]) {
+  if (Platform.OS === 'web') return;
+  try {
+    Vibration.vibrate(pattern);
+  } catch {
+    /* noop when the runtime has no vibrator */
+  }
+}
 
 export const haptics = {
   /** Quick tap feedback (10ms). Use on button presses. */
-  tap() { Vibration.vibrate(10); },
+  tap() { pulse(10); },
   /** Success feedback — slightly longer. Use after OTP success, refresh. */
-  success() { Vibration.vibrate(40); },
+  success() { pulse(40); },
   /** Error feedback — double pulse. Use on validation failure. */
-  error() { Vibration.vibrate([0, 30, 60, 30]); },
+  error() { pulse([0, 30, 60, 30]); },
 };

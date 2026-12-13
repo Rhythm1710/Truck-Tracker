@@ -1,409 +1,229 @@
 /**
- * Truck Detail — real Mappls map with animated camera following the live
- * position, custom truck marker, recenter button.
- *
- * If the Mappls SDK isn't installed or keys are missing, falls back to a
- * neutral green tile so the rest of the UI still works during dev.
+ * Truck detail. Latest position from the truck query (kept fresh by the
+ * live socket) and the latest trip in the last 7 days.
  */
-import React, { useCallback, useEffect, useRef, useState, useReducer } from 'react';
-import { View, Text, Pressable, StyleSheet, ActivityIndicator, type LayoutChangeEvent } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useQuery } from '@tanstack/react-query';
+import React, { useMemo } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { RootStackParamList } from '../../App';
-import { getStops, getTrips, getTruck } from '../lib/api';
-import { statusFromPosition, formatRelativeTime } from '../lib/types';
-import { useLivePositions } from '../hooks/useLivePositions';
-import { getMappls, isMapplsReady } from '../lib/mappls';
-import { StatusPill } from '../components/StatusPill';
-import { colors, fontSize, fontWeight, minTouchTarget, radius, spacing } from '../theme';
+import { getTrips, getTruck } from '../lib/api';
+import { formatKm, formatSpeed, headingLong } from '../lib/format';
+import { latestTrip, lookback } from '../lib/timeline';
+import { formatRelativeTime, statusFromPosition, type TruckSummary } from '../lib/types';
+import { useUiStore } from '../store/ui';
+import { colors, font, shadow } from '../theme';
 import { haptics } from '../lib/haptics';
+import { Icon } from '../components/Icon';
+import { TruckArt } from '../components/TruckArt';
+import { LiveMap } from '../components/LiveMap';
+import { PlaceSpan } from '../hooks/usePlace';
+import { StatusLabel } from '../components/StatusLabel';
+import { GhostButton, PrimaryButton, RoundButton } from '../components/Chrome';
+import { EmptyNote } from '../components/Chrome';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'TruckDetail'>;
 
-// Default center if we have no position yet (Delhi).
-const DEFAULT_CENTER: [number, number] = [77.209, 28.6139];
-const DEFAULT_ZOOM = 14;
+const MINI_PAD = { top: 16, right: 16, bottom: 16, left: 16 };
 
 export function TruckDetailScreen({ route, navigation }: Props) {
-  const { truckId, plate } = route.params;
+  const { truckId } = route.params;
   const insets = useSafeAreaInsets();
-  const [sheetHeight, setSheetHeight] = useState(0);
+  const openTab = useUiStore((s) => s.openTab);
+  const queryClient = useQueryClient();
+  const window = useMemo(() => lookback(7), []);
 
-  useLivePositions();
-
-  // Tick every 30s so relative timestamps ("2 min ago") stay current.
-  const [, tick] = useReducer(n => n + 1, 0);
-  useEffect(() => {
-    const id = setInterval(tick, 30_000);
-    return () => clearInterval(id);
-  }, []);
-
-  const { data: truck, isLoading } = useQuery({
+  const truckQuery = useQuery({
     queryKey: ['truck', truckId],
     queryFn: () => getTruck(truckId),
-    refetchInterval: 30_000, // safety net if WS drops
+    placeholderData: () => queryClient.getQueryData<TruckSummary[]>(['trucks'])?.find((t) => t.device.id === truckId),
   });
-
-  const recentWindow = () => {
-    const to = new Date();
-    const from = new Date(to.getTime() - 24 * 60 * 60 * 1000);
-    return { from: from.toISOString(), to: to.toISOString() };
-  };
-  const { data: trips } = useQuery({
-    queryKey: ['truck', truckId, 'trips'],
-    queryFn: () => {
-      const w = recentWindow();
-      return getTrips(truckId, w.from, w.to);
-    },
-    refetchInterval: 60_000,
+  const tripsQuery = useQuery({
+    queryKey: ['truck', truckId, 'trips', '7d'],
+    queryFn: () => getTrips(truckId, window.from, window.to, 100),
   });
-  const { data: stops } = useQuery({
-    queryKey: ['truck', truckId, 'stops'],
-    queryFn: () => {
-      const w = recentWindow();
-      return getStops(truckId, w.from, w.to);
-    },
-    refetchInterval: 60_000,
-  });
-  const latestTrip = trips?.[0];
-  const latestStop = stops?.[0];
-
+  const truck = truckQuery.data;
+  const trip = latestTrip(tripsQuery.data);
   const status = statusFromPosition(truck?.latest);
-
-  // Pass lat/lng as primitives so the Map's useEffect doesn't re-run when
-  // the parent re-renders with a fresh array reference.
-  const lat = truck?.latest?.lat;
-  const lng = truck?.latest?.lng;
-  const heading = truck?.latest?.heading ?? 0;
-  const speed = truck?.latest?.speed ?? 0;
-  const ignition = truck?.latest?.ignition;
-
-  const onSheetLayout = useCallback((e: LayoutChangeEvent) => {
-    const next = e.nativeEvent.layout.height;
-    setSheetHeight(prev => (prev === next ? prev : next));
-  }, []);
+  const make = truck?.device.label?.trim();
 
   return (
-    <View style={styles.root}>
-      <Map
-        lat={lat}
-        lng={lng}
-        heading={heading}
-        moving={speed > 5}
-        fabBottom={sheetHeight > 0 ? sheetHeight + spacing.md : null}
-      />
-
-      {/* TOP BAR */}
-      <SafeAreaView edges={['top']} style={styles.topBarWrap} pointerEvents="box-none">
-        <View style={styles.topBar}>
-          <Pressable
-            onPress={() => { haptics.tap(); navigation.goBack(); }}
-            style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.7 }]}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel="Back to trucks list"
-            android_ripple={{ color: '#00000020', borderless: true }}
-          >
-            <Text style={styles.backArrow} maxFontSizeMultiplier={1.3}>←</Text>
-          </Pressable>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.topPlate} maxFontSizeMultiplier={1.3}>{plate}</Text>
-            <Text style={styles.topSub} numberOfLines={1} maxFontSizeMultiplier={1.4}>
-              {truck?.latest
-                ? `${truck.latest.lat.toFixed(4)}, ${truck.latest.lng.toFixed(4)}`
-                : 'Waiting for first position…'}
-            </Text>
-          </View>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={{
+        paddingTop: insets.top + 7,
+        paddingHorizontal: 16,
+        paddingBottom: 12,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+      }}
+      >
+        <RoundButton label="Back" onPress={() => navigation.goBack()}>
+          <Icon name="chevronLeft" />
+        </RoundButton>
+        <View style={{ flex: 1 }}>
+          <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: font.bold, fontSize: 18, letterSpacing: -0.3, color: colors.ink }}>
+            {truck?.device.plate ?? 'Truck'}
+          </Text>
+          {make ? (
+            <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: font.regular, fontSize: 13, color: colors.mute }}>{make}</Text>
+          ) : null}
         </View>
-      </SafeAreaView>
+        {truck ? <StatusLabel status={status} /> : null}
+      </View>
 
-      {/* BOTTOM SHEET */}
-      <View
-        style={[styles.sheet, { paddingBottom: spacing.lg + insets.bottom }]}
-        onLayout={onSheetLayout}
-      >
-        <View style={styles.grab} />
-        {isLoading || !truck ? (
-          <View style={{ alignItems: 'center', paddingVertical: spacing['3xl'] }}>
-            <ActivityIndicator color={colors.primary} />
-          </View>
-        ) : (
-          <>
-            <View style={styles.sheetTop}>
-              <Text style={styles.sheetPlate}>{truck.device.plate}</Text>
-              <StatusPill status={status} />
-            </View>
-            <Text style={styles.ignition}>
-              Ignition{' '}
-              {ignition == null ? (
-                <Text style={styles.ignitionUnknown}>—</Text>
-              ) : (
-                <Text style={ignition ? styles.ignitionOn : styles.ignitionOff}>
-                  {ignition ? 'On' : 'Off'}
-                </Text>
-              )}
+      {truckQuery.isLoading && !truck ? (
+        <ActivityIndicator color={colors.mute} style={{ marginTop: 48 }} />
+      ) : truckQuery.isError || !truck ? (
+        <EmptyNote title="Could not load this truck" body="Go back and pull to refresh." />
+      ) : (
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 + insets.bottom }}>
+          <View style={[card, { height: 206, paddingTop: 20, paddingHorizontal: 20, paddingBottom: 14, overflow: 'hidden' }]}>
+            <Text maxFontSizeMultiplier={1.2} style={label}>Current speed</Text>
+            <Text maxFontSizeMultiplier={1.15} style={{ fontFamily: font.bold, fontSize: 40, letterSpacing: -1.3, color: colors.ink, marginTop: 2 }}>
+              {formatSpeed(truck.latest?.speed)}
+              <Text style={{ fontFamily: font.medium, fontSize: 16, letterSpacing: 0, color: colors.mute }}>{' km/h'}</Text>
             </Text>
-            <View style={styles.stats}>
-              <Stat label="Speed" value={`${truck.latest ? Math.round(truck.latest.speed) : 0} km/h`} />
-              <Stat label="Updated" value={formatRelativeTime(truck.latest?.at)} />
-              <Stat label="Heading" value={formatHeading(truck.latest?.heading)} />
+            <View style={{ position: 'absolute', right: 14, bottom: 10 }} pointerEvents="none">
+              <TruckArt width={270} prefix={`hero-${truck.device.id}`} />
             </View>
-            {(latestTrip || latestStop) && (
-              <View style={styles.activity}>
-                {latestTrip ? (
-                  <Text style={styles.activityLine}>
-                    {latestTrip.open ? 'Current trip' : 'Last trip'}
-                    {' · '}
-                    {formatDistance(latestTrip.distanceM)}
-                    {' · '}
-                    {formatDuration(latestTrip.durationSec)}
-                    {' · avg '}
-                    {Math.round(latestTrip.avgSpeed)} km/h
-                  </Text>
-                ) : null}
-                {latestStop ? (
-                  <Text style={styles.activityLine}>
-                    {latestStop.open ? 'Stop' : 'Last stop'}
-                    {' · '}
-                    {formatDuration(latestStop.durationSec)}
-                  </Text>
-                ) : null}
-              </View>
-            )}
-          </>
-        )}
-      </View>
-    </View>
-  );
-}
+          </View>
 
-// ---------------------------------------------------------------------------
-// Map sub-component — isolates the Mappls bits so the parent stays clean
-// and screen-level state (sheet, top bar) is independent of map readiness.
-// ---------------------------------------------------------------------------
+          <View style={[card, { marginTop: 12, flexDirection: 'row', flexWrap: 'wrap' }]}>
+            <GridCell label="Ignition" value={ignitionLabel(truck.latest?.ignition)} edge />
+            <GridCell label="Heading" value={headingLong(truck.latest?.heading)} />
+            <GridCell label="Updated" value={formatRelativeTime(truck.latest?.at)} edge top />
+            <GridCell label="Near" top>
+              {truck.latest ? (
+                <PlaceSpan
+                  lat={truck.latest.lat}
+                  lng={truck.latest.lng}
+                  variant="line"
+                  style={valueStyle}
+                />
+              ) : (
+                <Text style={valueStyle}>—</Text>
+              )}
+            </GridCell>
+          </View>
 
-interface MapProps {
-  lat?: number;
-  lng?: number;
-  heading: number;   // degrees, 0 = north
-  moving: boolean;   // suppress rotation jitter at standstill
-  /** Pixels from the bottom edge. Null until the sheet has been measured. */
-  fabBottom: number | null;
-}
-
-function Map({ lat, lng, heading, moving, fabBottom }: MapProps) {
-  const Mappls = getMappls();
-  const cameraRef = useRef<any>(null);
-  const markerRef = useRef<{ refresh?: () => void } | null>(null);
-  const [followLive, setFollowLive] = useState(true);
-
-  // Captured once. A fresh [lng, lat] array on later renders must not be
-  // handed to Camera as a new defaultSettings identity.
-  const defaultSettingsRef = useRef({
-    centerCoordinate: (lat != null && lng != null ? [lng, lat] : DEFAULT_CENTER) as [number, number],
-    zoomLevel: DEFAULT_ZOOM,
-  });
-
-  // Animate the camera ONLY when lat/lng actually change AND follow is on.
-  // Primitives in the dep list mean React.useEffect compares by value.
-  useEffect(() => {
-    if (lat == null || lng == null || !followLive || !cameraRef.current) return;
-    try {
-      cameraRef.current.setCamera({
-        centerCoordinate: [lng, lat],
-        animationMode: 'flyTo',
-        animationDuration: 800,
-      });
-    } catch {
-      /* SDK not ready or stub */
-    }
-  }, [lat, lng, followLive]);
-
-  // PointAnnotation on Android snapshots its child into a bitmap. Refresh
-  // after heading changes so the rotation actually shows.
-  useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      markerRef.current?.refresh?.();
-    });
-    return () => cancelAnimationFrame(id);
-  }, [heading, moving]);
-
-  // User-gesture handler: disengage follow on pan/zoom so the map doesn't
-  // snap back when the next position update arrives.
-  const onRegionWillChange = useCallback((e: any) => {
-    if (e?.properties?.isUserInteraction) {
-      setFollowLive(false);
-    }
-  }, []);
-
-  // No SDK / no keys → placeholder.
-  if (!Mappls || !isMapplsReady()) {
-    return (
-      <View style={[StyleSheet.absoluteFill, styles.mapFallback]}>
-        <Text style={styles.fallbackText}>
-          Mappls SDK not configured.{'\n'}See mobile README.
-        </Text>
-      </View>
-    );
-  }
-
-  const { MapView, Camera, PointAnnotation } = Mappls;
-  const haveCoords = lat != null && lng != null;
-
-  return (
-    <>
-      <MapView
-        style={StyleSheet.absoluteFill}
-        logoEnabled
-        compassEnabled
-        onRegionWillChange={onRegionWillChange}
-      >
-        <Camera
-          ref={cameraRef}
-          defaultSettings={defaultSettingsRef.current}
-          animationMode="flyTo"
-        />
-        {haveCoords && (
-          <PointAnnotation ref={markerRef} id="truck" coordinate={[lng!, lat!]}>
-            <View style={styles.markerWrap}>
-              <View
-                style={[
-                  styles.markerBubble,
-                  moving && { transform: [{ rotate: `${heading}deg` }] },
-                ]}
-              >
-                <Text style={styles.markerEmoji}>🚚</Text>
-              </View>
-              <View style={styles.markerTail} />
+          <View style={{ marginTop: 12, borderRadius: 22, ...shadow.card }}>
+            <View style={{ height: 120, borderRadius: 22, overflow: 'hidden' }}>
+              {truck.latest ? (
+                <LiveMap
+                  interactive={false}
+                  labels={false}
+                  pinSize={36}
+                  halo={10}
+                  fitPadding={MINI_PAD}
+                  trucks={[{
+                    id: truck.device.id,
+                    lat: truck.latest.lat,
+                    lng: truck.latest.lng,
+                    status,
+                    plate: truck.device.plate,
+                    selected: true,
+                  }]}
+                  route={trip ? {
+                    from: { lat: trip.startLat, lng: trip.startLng },
+                    to: { lat: truck.latest.lat, lng: truck.latest.lng },
+                  } : null}
+                />
+              ) : (
+                <View style={{ flex: 1, backgroundColor: colors.mapBase }} />
+              )}
             </View>
-          </PointAnnotation>
-        )}
-      </MapView>
+          </View>
 
-      {/* Recenter / re-engage live-follow. Sits just above the sheet, whose
-          height includes the home-indicator inset. */}
-      {fabBottom != null && (
-        <Pressable
-          onPress={() => setFollowLive(true)}
-          style={[styles.recenter, { bottom: fabBottom }, followLive && styles.recenterActive]}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={followLive ? 'Live follow on' : 'Recenter map on truck'}
-        >
-          <Text style={styles.recenterIcon}>◎</Text>
-        </Pressable>
+          {trip ? (
+            <PressableCard
+              onPress={() => navigation.navigate('TripDetail', { truckId, tripId: trip.id })}
+            >
+              <View style={{ flex: 1 }}>
+                <Text maxFontSizeMultiplier={1.2} style={label}>Latest trip</Text>
+                <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: font.semibold, fontSize: 15, color: colors.ink, marginTop: 2 }}>
+                  <PlaceSpan lat={trip.startLat} lng={trip.startLng} variant="short" style={tripTitle} />
+                  {' → '}
+                  <PlaceSpan lat={trip.endLat} lng={trip.endLng} variant="short" style={tripTitle} />
+                  {` · ${formatKm(trip.distanceM)} km`}
+                </Text>
+              </View>
+              <Icon name="chevronRight" size={18} color={colors.mute} />
+            </PressableCard>
+          ) : null}
+
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+            <PrimaryButton flex={1.4} label="Trips" onPress={() => { openTab('Trips', truckId); navigation.navigate('Main'); }} />
+            <GhostButton flex={1} label="Alerts" onPress={() => { openTab('Alerts'); navigation.navigate('Main'); }} />
+          </View>
+        </ScrollView>
       )}
-    </>
-  );
-}
-
-function formatHeading(heading: number | undefined): string {
-  if (heading == null || Number.isNaN(heading)) return '—';
-  return `${Math.round(heading)}°`;
-}
-
-function formatDistance(meters: number): string {
-  if (!Number.isFinite(meters) || meters < 1000) {
-    return `${Math.max(0, Math.round(meters || 0))} m`;
-  }
-  return `${(meters / 1000).toFixed(1)} km`;
-}
-
-function formatDuration(sec: number): string {
-  const mins = Math.max(0, Math.round((Number.isFinite(sec) ? sec : 0) / 60));
-  if (mins < 60) return `${mins} min`;
-  const hours = Math.floor(mins / 60);
-  const rem = mins % 60;
-  if (rem === 0) return `${hours} hr`;
-  return `${hours} hr ${rem} min`;
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.stat}>
-      <Text style={styles.statLabel}>{label}</Text>
-      <Text style={styles.statValue} numberOfLines={1}>{value}</Text>
     </View>
   );
 }
 
-// ---------------------------------------------------------------------------
-// styles
-// ---------------------------------------------------------------------------
+function ignitionLabel(ignition: boolean | undefined): string {
+  if (ignition == null) return '—';
+  return ignition ? 'On' : 'Off';
+}
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
-  mapFallback: { backgroundColor: '#E6F0E6', alignItems: 'center', justifyContent: 'center' },
-  fallbackText: { color: colors.textSecondary, textAlign: 'center', fontSize: fontSize.body },
+function GridCell({
+  label: name,
+  value,
+  children,
+  edge,
+  top,
+}: {
+  label: string;
+  value?: string;
+  children?: React.ReactNode;
+  edge?: boolean;
+  top?: boolean;
+}) {
+  return (
+    <View style={{
+      width: '50%',
+      paddingVertical: 14,
+      paddingHorizontal: 18,
+      borderRightWidth: edge ? 1 : 0,
+      borderTopWidth: top ? 1 : 0,
+      borderColor: colors.line,
+    }}
+    >
+      <Text maxFontSizeMultiplier={1.2} style={label}>{name}</Text>
+      {children ?? (
+        <Text maxFontSizeMultiplier={1.3} numberOfLines={2} style={valueStyle}>{value}</Text>
+      )}
+    </View>
+  );
+}
 
-  topBarWrap: { position: 'absolute', top: 0, left: 0, right: 0 },
-  topBar: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    marginTop: spacing.md, marginHorizontal: spacing.lg,
-    paddingHorizontal: spacing.md, paddingVertical: 10,
-    backgroundColor: colors.surface, borderRadius: radius.xl,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 8, elevation: 3,
-  },
-  backBtn: {
-    width: minTouchTarget, height: minTouchTarget,
-    borderRadius: 999, backgroundColor: colors.surfaceAlt,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  backArrow: { fontSize: 22, fontWeight: fontWeight.bold, color: colors.textPrimary },
-  topPlate: { fontSize: fontSize.subtitle, fontWeight: fontWeight.bold, color: colors.textPrimary },
-  topSub: { fontSize: fontSize.small, color: colors.textSecondary, marginTop: 1 },
+function PressableCard({ children, onPress }: { children: React.ReactNode; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Latest trip"
+      onPress={() => {
+        haptics.tap();
+        onPress();
+      }}
+      style={({ pressed }) => [card, {
+        marginTop: 12,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 14,
+        paddingHorizontal: 18,
+        gap: 12,
+      }, pressed && { opacity: 0.72 }]}
+    >
+      {children}
+    </Pressable>
+  );
+}
 
-  // marker
-  markerWrap: { alignItems: 'center' },
-  markerBubble: {
-    backgroundColor: colors.primary, borderRadius: 24, borderWidth: 3, borderColor: '#fff',
-    paddingHorizontal: 10, paddingVertical: 6,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 8,
-  },
-  markerEmoji: { fontSize: 22 },
-  markerTail: {
-    width: 10, height: 10, backgroundColor: colors.primary,
-    transform: [{ rotate: '45deg' }],
-    marginTop: -4, borderRightWidth: 3, borderBottomWidth: 3, borderColor: '#fff',
-  },
-
-  // recenter FAB
-  recenter: {
-    position: 'absolute', right: spacing.lg,
-    width: 48, height: 48, borderRadius: 999, backgroundColor: colors.surface,
-    alignItems: 'center', justifyContent: 'center',
-    shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 12, elevation: 4,
-  },
-  recenterActive: { backgroundColor: '#E6EBFB' },
-  recenterIcon: { fontSize: 22 },
-
-  // sheet
-  sheet: {
-    position: 'absolute', bottom: 0, left: 0, right: 0,
-    backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28,
-    paddingTop: 14,
-    paddingHorizontal: spacing['2xl'],
-    shadowColor: '#000', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.12, shadowRadius: 24, elevation: 12,
-  },
-  grab: { alignSelf: 'center', width: 48, height: 5, borderRadius: 99, backgroundColor: colors.divider, marginBottom: 14 },
-  sheetTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  sheetPlate: {
-    fontSize: fontSize.titleLg,
-    fontWeight: fontWeight.bold,
-    letterSpacing: -0.4,
-    color: colors.textPrimary,
-  },
-  ignition: { fontSize: 14, fontWeight: fontWeight.medium, color: colors.textSecondary, marginBottom: 14 },
-  ignitionOn: { fontWeight: fontWeight.semibold, color: colors.statusRunning },
-  ignitionOff: { fontWeight: fontWeight.medium, color: colors.textSecondary },
-  ignitionUnknown: { fontWeight: fontWeight.medium, color: colors.textSecondary },
-
-  stats: { flexDirection: 'row', gap: 10 },
-  activity: { marginTop: spacing.lg, gap: 4 },
-  activityLine: { fontSize: fontSize.body, fontWeight: fontWeight.medium, color: colors.textPrimary },
-  stat: { flex: 1, backgroundColor: colors.surfaceAlt, borderRadius: 14, padding: spacing.md },
-  statLabel: { fontSize: fontSize.caption, fontWeight: fontWeight.medium, color: colors.textSecondary, marginBottom: 4 },
-  statValue: { fontSize: 17, fontWeight: fontWeight.bold, letterSpacing: -0.3, color: colors.textPrimary },
-});
+const label = { fontFamily: font.medium, fontSize: 12, color: colors.mute };
+const valueStyle = { fontFamily: font.semibold, fontSize: 17, color: colors.ink, marginTop: 3 };
+const tripTitle = { fontFamily: font.semibold, fontSize: 15, color: colors.ink };
+const card = { backgroundColor: colors.card, borderRadius: 22, ...shadow.card };

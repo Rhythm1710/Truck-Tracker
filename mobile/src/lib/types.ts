@@ -107,10 +107,19 @@ export function statusFromPosition(p: Position | undefined): Status {
   return 'Stopped';
 }
 
-export function formatRelativeTime(iso: string | undefined): string {
+export interface Geofence {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  radiusM: number;
+  createdAt?: string;
+}
+
+export function formatRelativeTime(iso: string | undefined, now = Date.now()): string {
   if (!iso) return '—';
-  const ageSecs = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  if (ageSecs < 60) return 'just now';
+  const ageSecs = Math.max(0, (now - new Date(iso).getTime()) / 1000);
+  if (ageSecs < 60) return 'Just now';
   const ageMins = Math.floor(ageSecs / 60);
   if (ageMins < 60) return `${ageMins} min ago`;
   const ageHours = Math.floor(ageMins / 60);

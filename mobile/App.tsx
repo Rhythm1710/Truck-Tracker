@@ -18,14 +18,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import auth from '@react-native-firebase/auth';
 import { LoginScreen } from './src/screens/Login';
-import { HomeScreen } from './src/screens/Home';
+import { MainScreen } from './src/screens/Main';
 import { TruckDetailScreen } from './src/screens/TruckDetail';
-import { AlertsScreen } from './src/screens/Alerts';
+import { TripDetailScreen } from './src/screens/TripDetail';
 import { useAuthStore, hydrateAuth } from './src/store/auth';
 import { initMappls } from './src/lib/mappls';
 import { assertEnv } from './src/lib/env';
 import { LiveProvider } from './src/lib/LiveProvider';
-import { colors, fontSize, fontWeight, radius, spacing } from './src/theme';
+import { colors, font, fontSize, fontWeight, radius, spacing } from './src/theme';
 
 if (__DEV__) {
   auth().settings.appVerificationDisabledForTesting = true;
@@ -37,9 +37,9 @@ const queryClient = new QueryClient({
 
 export type RootStackParamList = {
   Login: undefined;
-  Home: undefined;
-  Alerts: undefined;
-  TruckDetail: { truckId: string; plate: string };
+  Main: undefined;
+  TruckDetail: { truckId: string };
+  TripDetail: { truckId: string; tripId: string };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -68,15 +68,15 @@ export default function App() {
                 <Stack.Screen name="Login" component={LoginScreen} />
               ) : (
                 <>
-                  <Stack.Screen name="Home" component={HomeScreen} />
-                  <Stack.Screen
-                    name="Alerts"
-                    component={AlertsScreen}
-                    options={{ animation: 'slide_from_right' }}
-                  />
+                  <Stack.Screen name="Main" component={MainScreen} />
                   <Stack.Screen
                     name="TruckDetail"
                     component={TruckDetailScreen}
+                    options={{ animation: 'slide_from_right' }}
+                  />
+                  <Stack.Screen
+                    name="TripDetail"
+                    component={TripDetailScreen}
                     options={{ animation: 'slide_from_right' }}
                   />
                 </>
@@ -119,6 +119,7 @@ const styles = StyleSheet.create({
   },
   iconEmoji: { fontSize: 48 },
   wordmark: {
+    fontFamily: font.bold,
     fontSize: fontSize.display,
     fontWeight: fontWeight.bold,
     color: colors.textPrimary,
