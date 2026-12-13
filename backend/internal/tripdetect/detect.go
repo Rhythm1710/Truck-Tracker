@@ -365,6 +365,12 @@ func nonNeg(v float64) float64 {
 	return v
 }
 
+// DistanceMeters is the great-circle distance in meters. Alert checks use
+// the same earth radius as stop and trip detection.
+func DistanceMeters(lat1, lng1, lat2, lng2 float64) float64 {
+	return haversine(lat1, lng1, lat2, lng2)
+}
+
 func haversine(lat1, lng1, lat2, lng2 float64) float64 {
 	φ1 := lat1 * math.Pi / 180
 	φ2 := lat2 * math.Pi / 180

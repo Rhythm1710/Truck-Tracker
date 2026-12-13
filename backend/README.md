@@ -108,6 +108,28 @@ make faketracker   # replays login → heartbeat → location frames in a loop
 The fake tracker walks a small circle so you'll see live position updates
 on any WebSocket client subscribed to `/v1/live`.
 
+## Alerts
+
+Pings that are already stored for trip detection also feed geofence, idle,
+and over-speed alerts. One continuous episode is one row.
+
+- **Geofence.** `POST /v1/geofences` with `{name, lat, lng, radiusM}` creates
+  a circle on the caller's account. It applies to every truck they own.
+  Enter and exit each raise one alert. The first ping only records whether
+  the truck is already inside.
+- **Idle.** Engine on, and the truck stays within `IDLE_RADIUS_METERS`
+  (default 50) for `IDLE_MIN_DURATION` (default 10m). When the ping has no
+  ignition flag (`IgnitionKnown` is false: GT06 course-status bit 6 clear),
+  reported speed at or below `IDLE_MAX_SPEED_KMH` (default 1) is the stand-in.
+  A known ignition of false is engine-off and does not alert.
+- **Over-speed.** Reported speed above `OVERSPEED_KMH` (default 80) for two
+  consecutive pings. If the tracker reports about 0, speed is computed from
+  the previous ping. One fast sample between slow ones does not alert.
+
+`GET /v1/alerts` and `POST /v1/alerts/{id}/ack` are limited to trucks the
+caller owns, same as trips and stops. `GET /v1/geofences` and
+`DELETE /v1/geofences/{id}` are limited to the caller's own circles.
+
 ## What's still stubbed (deliberately)
 
 - **`internal/api/router.go`** — `getTruckHandler` and `historyHandler` are

@@ -41,6 +41,19 @@ type Config struct {
 	// Zero uses 50 m and 5 minutes.
 	StopRadiusMeters float64       `envconfig:"STOP_RADIUS_METERS" default:"50"`
 	StopMinDuration  time.Duration `envconfig:"STOP_MIN_DURATION" default:"5m"`
+
+	// Idle alert. The truck must stay within IdleRadiusMeters while the
+	// engine is on (or, when the ping has no ignition flag, while reported
+	// speed stays at or below IdleMaxSpeedKmh) for at least IdleMinDuration.
+	// Zero uses 50 m, 10 minutes, and 1 km/h.
+	IdleRadiusMeters float64       `envconfig:"IDLE_RADIUS_METERS" default:"50"`
+	IdleMinDuration  time.Duration `envconfig:"IDLE_MIN_DURATION" default:"10m"`
+	IdleMaxSpeedKmh  float64       `envconfig:"IDLE_MAX_SPEED_KMH" default:"1"`
+
+	// Over-speed alert. Reported speed (or speed computed from two pings
+	// when the tracker reports about 0) must exceed this for two consecutive
+	// samples. Zero uses 80 km/h.
+	OverspeedKmh float64 `envconfig:"OVERSPEED_KMH" default:"80"`
 }
 
 // SlogLevel converts the LogLevel string to a slog.Level, defaulting to Info.
@@ -69,6 +82,18 @@ func (c Config) Validate() error {
 	}
 	if c.StopMinDuration < 0 {
 		return errors.New("STOP_MIN_DURATION must be ≥ 0")
+	}
+	if c.IdleRadiusMeters < 0 {
+		return errors.New("IDLE_RADIUS_METERS must be ≥ 0")
+	}
+	if c.IdleMinDuration < 0 {
+		return errors.New("IDLE_MIN_DURATION must be ≥ 0")
+	}
+	if c.IdleMaxSpeedKmh < 0 {
+		return errors.New("IDLE_MAX_SPEED_KMH must be ≥ 0")
+	}
+	if c.OverspeedKmh < 0 {
+		return errors.New("OVERSPEED_KMH must be ≥ 0")
 	}
 	return nil
 }

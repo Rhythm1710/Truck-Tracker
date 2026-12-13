@@ -4,19 +4,27 @@
 // what handlers serialize to JSON, and what sqlc-generated types are mapped to.
 package models
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Position is a single GPS fix from a tracker, after protocol decoding.
 type Position struct {
-	DeviceID string    `json:"deviceId"`
-	IMEI     string    `json:"imei"`
-	Lat      float64   `json:"lat"`
-	Lng      float64   `json:"lng"`
-	SpeedKmh float64   `json:"speed"`
-	Heading  float64   `json:"heading"`  // degrees, 0 = north
-	Ignition bool      `json:"ignition"` // true = engine on
-	DeviceAt time.Time `json:"deviceAt"` // timestamp from the tracker itself
-	RecvAt   time.Time `json:"at"`       // timestamp when our server received it
+	DeviceID string  `json:"deviceId"`
+	IMEI     string  `json:"imei"`
+	Lat      float64 `json:"lat"`
+	Lng      float64 `json:"lng"`
+	SpeedKmh float64 `json:"speed"`
+	Heading  float64 `json:"heading"`  // degrees, 0 = north
+	Ignition bool    `json:"ignition"` // true = engine on
+	// IgnitionKnown is false when this ping has no usable ACC bit. GT06
+	// location frames leave it false unless course-status bit 6 is set;
+	// PT06's ACC byte and alarm frames set it. Idle detection then uses
+	// reported speed near 0. The flag rides the live ping and is not stored.
+	IgnitionKnown bool      `json:"ignitionKnown,omitempty"`
+	DeviceAt      time.Time `json:"deviceAt"` // timestamp from the tracker itself
+	RecvAt        time.Time `json:"at"`       // timestamp when our server received it
 }
 
 // Device is a registered tracker tied to a user.
@@ -72,6 +80,50 @@ type Trip struct {
 	MaxSpeedKmh float64   `json:"maxSpeed"`
 	AvgSpeedKmh float64   `json:"avgSpeed"`
 	Open        bool      `json:"open"`
+}
+
+const (
+	AlertGeofenceEnter = "geofence_enter"
+	AlertGeofenceExit  = "geofence_exit"
+	AlertIdle          = "idle"
+	AlertOverspeed     = "overspeed"
+)
+
+// Geofence is a circle an owner draws around a place. It applies to every
+// truck on that owner's account.
+type Geofence struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Lat       float64   `json:"lat"`
+	Lng       float64   `json:"lng"`
+	RadiusM   float64   `json:"radiusM"`
+	CreatedAt time.Time `json:"createdAt,omitempty"`
+}
+
+// AlertDetails is the small JSON blob stored with an alert.
+type AlertDetails struct {
+	GeofenceID    string  `json:"geofenceId,omitempty"`
+	GeofenceName  string  `json:"geofenceName,omitempty"`
+	Lat           float64 `json:"lat,omitempty"`
+	Lng           float64 `json:"lng,omitempty"`
+	RadiusM       float64 `json:"radiusM,omitempty"`
+	SpeedKmh      float64 `json:"speed,omitempty"`
+	LimitKmh      float64 `json:"limitKmh,omitempty"`
+	DurationSec   int64   `json:"durationSec,omitempty"`
+	SpeedFallback bool    `json:"speedFallback,omitempty"`
+}
+
+// Alert is one geofence, idle, or over-speed event. A continuous episode
+// is one row; later pings in the same episode do not insert another.
+type Alert struct {
+	ID           string          `json:"id,omitempty"`
+	DeviceID     string          `json:"deviceId"`
+	Plate        string          `json:"plate,omitempty"`
+	Type         string          `json:"type"`
+	At           time.Time       `json:"at"`
+	Details      json.RawMessage `json:"details"`
+	Acknowledged bool            `json:"acknowledged"`
+	DedupeKey    string          `json:"-"`
 }
 
 // Status derives a human label from a Position. Stays in models so mobile

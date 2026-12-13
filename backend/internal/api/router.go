@@ -7,8 +7,10 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -32,6 +34,11 @@ type storeReader interface {
 	ListPositionHistory(ctx context.Context, ownerID, deviceID string, from, to time.Time, limit int) ([]models.Position, error)
 	ListTrips(ctx context.Context, ownerID, deviceID string, from, to time.Time, limit int) ([]models.Trip, error)
 	ListStops(ctx context.Context, ownerID, deviceID string, from, to time.Time, limit int) ([]models.Stop, error)
+	ListAlerts(ctx context.Context, ownerID string, limit int) ([]models.Alert, error)
+	AcknowledgeAlert(ctx context.Context, ownerID, alertID string) (models.Alert, error)
+	ListGeofences(ctx context.Context, ownerID string) ([]models.Geofence, error)
+	CreateGeofence(ctx context.Context, ownerID string, in models.Geofence) (models.Geofence, error)
+	DeleteGeofence(ctx context.Context, ownerID, geofenceID string) error
 }
 
 var _ storeReader = (*store.Store)(nil)
@@ -62,7 +69,7 @@ func NewRouter(d Deps) http.Handler {
 	r.Use(requireAllowedOrigin(d.AllowedOrigins))
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   d.AllowedOrigins,
-		AllowedMethods:   []string{"GET", "POST", "OPTIONS"},
+		AllowedMethods:   []string{"GET", "POST", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Authorization", "Content-Type"},
 		AllowCredentials: false,
 		MaxAge:           300,
@@ -99,6 +106,11 @@ func NewRouter(d Deps) http.Handler {
 				r.Get("/trucks/{id}/history", d.historyHandler())
 				r.Get("/trucks/{id}/trips", d.tripsHandler())
 				r.Get("/trucks/{id}/stops", d.stopsHandler())
+				r.Get("/alerts", d.listAlertsHandler())
+				r.Post("/alerts/{id}/ack", d.ackAlertHandler())
+				r.Get("/geofences", d.listGeofencesHandler())
+				r.Post("/geofences", d.createGeofenceHandler())
+				r.Delete("/geofences/{id}", d.deleteGeofenceHandler())
 			})
 		})
 	})
@@ -285,6 +297,133 @@ func (d Deps) stopsHandler() http.HandlerFunc {
 		}
 		writeJSON(w, http.StatusOK, stops)
 	}
+}
+
+func (d Deps) listAlertsHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		claims, _ := middleware.ClaimsFrom(r.Context())
+		limit := parseInt(r.URL.Query().Get("limit"), 50)
+		alerts, err := d.Store.ListAlerts(r.Context(), claims.UserID, limit)
+		if err != nil {
+			middleware.LogFrom(r.Context()).Error("api: alerts", "err", err)
+			writeErr(w, http.StatusInternalServerError, "internal")
+			return
+		}
+		writeJSON(w, http.StatusOK, alerts)
+	}
+}
+
+func (d Deps) ackAlertHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		claims, _ := middleware.ClaimsFrom(r.Context())
+		id := chi.URLParam(r, "id")
+		if id == "" {
+			writeErr(w, http.StatusBadRequest, "missing id")
+			return
+		}
+		alert, err := d.Store.AcknowledgeAlert(r.Context(), claims.UserID, id)
+		if errors.Is(err, store.ErrNotFound) {
+			writeErr(w, http.StatusNotFound, "not found")
+			return
+		}
+		if err != nil {
+			middleware.LogFrom(r.Context()).Error("api: ack alert", "id", id, "err", err)
+			writeErr(w, http.StatusInternalServerError, "internal")
+			return
+		}
+		writeJSON(w, http.StatusOK, alert)
+	}
+}
+
+func (d Deps) listGeofencesHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		claims, _ := middleware.ClaimsFrom(r.Context())
+		fences, err := d.Store.ListGeofences(r.Context(), claims.UserID)
+		if err != nil {
+			middleware.LogFrom(r.Context()).Error("api: geofences", "err", err)
+			writeErr(w, http.StatusInternalServerError, "internal")
+			return
+		}
+		writeJSON(w, http.StatusOK, fences)
+	}
+}
+
+type geofenceReq struct {
+	Name    string  `json:"name"`
+	Lat     float64 `json:"lat"`
+	Lng     float64 `json:"lng"`
+	RadiusM float64 `json:"radiusM"`
+}
+
+func (d Deps) createGeofenceHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		claims, _ := middleware.ClaimsFrom(r.Context())
+		body := http.MaxBytesReader(w, r.Body, maxAuthBody)
+		defer body.Close()
+		var req geofenceReq
+		if err := json.NewDecoder(body).Decode(&req); err != nil {
+			writeErr(w, http.StatusBadRequest, "bad request")
+			return
+		}
+		g, err := normalizeGeofence(req)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		created, err := d.Store.CreateGeofence(r.Context(), claims.UserID, g)
+		if err != nil {
+			middleware.LogFrom(r.Context()).Error("api: create geofence", "err", err)
+			writeErr(w, http.StatusInternalServerError, "internal")
+			return
+		}
+		writeJSON(w, http.StatusCreated, created)
+	}
+}
+
+func (d Deps) deleteGeofenceHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		claims, _ := middleware.ClaimsFrom(r.Context())
+		id := chi.URLParam(r, "id")
+		if id == "" {
+			writeErr(w, http.StatusBadRequest, "missing id")
+			return
+		}
+		err := d.Store.DeleteGeofence(r.Context(), claims.UserID, id)
+		if errors.Is(err, store.ErrNotFound) {
+			writeErr(w, http.StatusNotFound, "not found")
+			return
+		}
+		if err != nil {
+			middleware.LogFrom(r.Context()).Error("api: delete geofence", "id", id, "err", err)
+			writeErr(w, http.StatusInternalServerError, "internal")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func normalizeGeofence(req geofenceReq) (models.Geofence, error) {
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		return models.Geofence{}, errors.New("name is required")
+	}
+	if len(name) > 80 {
+		return models.Geofence{}, errors.New("name is too long")
+	}
+	if math.IsNaN(req.Lat) || math.IsNaN(req.Lng) || math.IsNaN(req.RadiusM) ||
+		math.IsInf(req.Lat, 0) || math.IsInf(req.Lng, 0) || math.IsInf(req.RadiusM, 0) {
+		return models.Geofence{}, errors.New("invalid number")
+	}
+	if req.Lat < -90 || req.Lat > 90 || req.Lng < -180 || req.Lng > 180 {
+		return models.Geofence{}, errors.New("lat or lng out of range")
+	}
+	if req.RadiusM <= 0 {
+		return models.Geofence{}, errors.New("radius must be positive")
+	}
+	if req.RadiusM > 100000 {
+		return models.Geofence{}, errors.New("radius is too large")
+	}
+	return models.Geofence{Name: name, Lat: req.Lat, Lng: req.Lng, RadiusM: req.RadiusM}, nil
 }
 
 // truckWindow reads the authenticated user, the truck id, and the from/to/limit

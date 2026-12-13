@@ -27,6 +27,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
+	"github.com/rhythm/truck-tracker/internal/alertdetect"
 	"github.com/rhythm/truck-tracker/internal/api"
 	"github.com/rhythm/truck-tracker/internal/auth"
 	"github.com/rhythm/truck-tracker/internal/bus"
@@ -85,6 +86,19 @@ func main() {
 	}, st)
 	log.Info("trips: detection", "radius_m", cfg.StopRadiusMeters, "min_duration", cfg.StopMinDuration.String())
 
+	alertEng := alertdetect.NewEngine(alertdetect.Config{
+		IdleRadiusM:  cfg.IdleRadiusMeters,
+		IdleMin:      cfg.IdleMinDuration,
+		IdleMaxSpeed: cfg.IdleMaxSpeedKmh,
+		OverspeedKmh: cfg.OverspeedKmh,
+	}, st)
+	log.Info("alerts: detection",
+		"idle_radius_m", cfg.IdleRadiusMeters,
+		"idle_min", cfg.IdleMinDuration.String(),
+		"idle_max_speed_kmh", cfg.IdleMaxSpeedKmh,
+		"overspeed_kmh", cfg.OverspeedKmh,
+	)
+
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {
@@ -101,6 +115,9 @@ func main() {
 			p.DeviceID = deviceID
 			if err := eng.Observe(ctx, p); err != nil {
 				log.Error("trips: update", "device_id", deviceID, "imei", p.IMEI, "err", err)
+			}
+			if err := alertEng.Observe(ctx, p); err != nil {
+				log.Error("alerts: update", "device_id", deviceID, "imei", p.IMEI, "err", err)
 			}
 		})
 	}()
