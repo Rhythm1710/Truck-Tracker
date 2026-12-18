@@ -6,9 +6,12 @@
  * native module isn't linked yet — `getMappls()` returns null in that case
  * and screens fall back to a placeholder view.
  *
- * On iOS the SDK reads credentials from bundled .i.olf/.i.conf license files,
- * so the JS-level setMapSDKKey/etc. calls are not needed (and don't exist on
- * the TurboModule). We still attempt them for Android compatibility.
+ * Authentication: mappls-map-react-native v2 has no JS key setters. The map
+ * authenticates from the <appId>.i.olf/.i.conf config files bundled in the
+ * iOS app (Android: <appId>.a.olf/.a.conf in android/app). Those files are
+ * tied to the bundle id / package name registered in the Mappls console.
+ * Older SDKs (v1) exposed setMapSDKKey & co., so we still call them when
+ * present, fed from mobile/.env via env.ts.
  */
 import { Platform } from 'react-native';
 import { env } from './env';
@@ -18,6 +21,7 @@ type MapplsGL = {
   setRestAPIKey?: (k: string) => void;
   setAtlasClientId?: (k: string) => void;
   setAtlasClientSecret?: (k: string) => void;
+  isUsingRasterStyle?: () => Promise<boolean>;
   MapView: React.ComponentType<any>;
   Camera: React.ComponentType<any>;
   PointAnnotation: React.ComponentType<any>;
@@ -43,21 +47,39 @@ function load(): MapplsGL | null {
 
 let initialized = false;
 
+function hasLegacyKeySetters(gl: MapplsGL): boolean {
+  return typeof gl.setMapSDKKey === 'function';
+}
+
 export function initMappls(): boolean {
   if (initialized) return true;
   const gl = load();
-  if (!gl) return false;
+  if (!gl) {
+    // eslint-disable-next-line no-console
+    console.warn('[mappls] native module not available — map will use fallback');
+    return false;
+  }
   try {
-    if (typeof gl.setMapSDKKey === 'function') {
-      gl.setMapSDKKey(env.MAPPLS_MAP_SDK_KEY);
+    if (hasLegacyKeySetters(gl)) {
+      gl.setMapSDKKey!(env.MAPPLS_MAP_SDK_KEY);
       gl.setRestAPIKey?.(env.MAPPLS_REST_API_KEY);
       gl.setAtlasClientId?.(env.MAPPLS_CLIENT_ID);
       gl.setAtlasClientSecret?.(env.MAPPLS_CLIENT_SECRET);
-    } else if (Platform.OS === 'ios') {
-      // iOS reads keys from bundled .i.olf / .i.conf license files
-    } else {
       // eslint-disable-next-line no-console
-      console.warn('[mappls] setMapSDKKey not available — map may not authenticate');
+      console.log('[mappls] initialised with JS keys (legacy SDK)');
+    } else {
+      // v2: credentials come from the bundled config files; nothing to set.
+      // Probe the native module so a broken link shows up in the log now
+      // rather than as a blank MapView later.
+      gl.isUsingRasterStyle?.()
+        .then((raster) => {
+          // eslint-disable-next-line no-console
+          console.log(`[mappls] SDK ready (${Platform.OS}, config-file auth, rasterStyle=${raster})`);
+        })
+        .catch((err: unknown) => {
+          // eslint-disable-next-line no-console
+          console.warn('[mappls] native module probe failed:', err);
+        });
     }
     initialized = true;
     return true;
@@ -75,8 +97,11 @@ export function getMappls(): MapplsGL | null {
 
 export function isMapplsReady(): boolean {
   if (!initialized) return false;
-  // iOS reads license files bundled with the app. Android needs the JS key;
-  // without it the styled grid is the map, still plotted from live coordinates.
+  // iOS authenticates from the bundled .i.olf/.i.conf config files.
   if (Platform.OS === 'ios') return true;
-  return env.MAPPLS_MAP_SDK_KEY.length > 0;
+  // Android has no .a.olf/.a.conf in this repo yet, so only a legacy SDK with
+  // JS keys can render; otherwise the styled grid stands in for the map,
+  // still plotted from live coordinates.
+  const gl = load();
+  return !!gl && hasLegacyKeySetters(gl) && env.MAPPLS_MAP_SDK_KEY.length > 0;
 }

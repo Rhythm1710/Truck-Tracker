@@ -1,36 +1,48 @@
 import { Platform } from 'react-native';
+import {
+  API_BASE as ENV_API_BASE,
+  MAPPLS_REST_KEY,
+  MAPPLS_CLIENT_ID,
+  MAPPLS_CLIENT_SECRET,
+} from '@env';
 
 /**
  * Mobile runtime config.
  *
- * For dev, edit the values below directly (do NOT commit secrets).
- * For production, replace this file with a build-time inject — e.g.
- * `react-native-config` — and import `Config.XXX` instead.
+ * Values come from mobile/.env, inlined at bundle time by react-native-dotenv
+ * (see babel.config.js and .env.example). After editing .env, restart Metro
+ * with `--reset-cache`. Never commit mobile/.env.
  *
- * Quick rule of thumb for API_BASE:
- *   - Android emulator   → http://10.0.2.2:8080
- *   - iOS simulator      → http://localhost:8080
- *   - Real device on LAN → http://<your-mac-LAN-ip>:8080
+ * API_BASE falls back to the local dev server when unset:
+ *   - Android emulator   → http://10.0.2.2:8080 (alias for the host machine)
+ *   - iOS simulator      → http://localhost:8080 (shares the Mac's localhost)
+ *   - Real device on LAN → set API_BASE=http://<your-mac-LAN-ip>:8080
  */
-export const env = {
-  // 10.0.2.2 is the Android emulator's alias for the host machine; it does
-  // not resolve in the iOS simulator, which shares the Mac's localhost.
-  API_BASE: Platform.select({
-    android: 'http://10.0.2.2:8080',
-    default: 'http://localhost:8080',
-  }),
+function clean(v: string | undefined): string {
+  return (v ?? '').trim();
+}
 
-  // Paste the rotated Mappls keys here. NEVER commit this file with real values.
-  MAPPLS_MAP_SDK_KEY: '',
-  MAPPLS_REST_API_KEY: '',
-  MAPPLS_CLIENT_ID: '',
-  MAPPLS_CLIENT_SECRET: '',
+const devApiBase = Platform.select({
+  android: 'http://10.0.2.2:8080',
+  default: 'http://localhost:8080',
+});
+
+const restKey = clean(MAPPLS_REST_KEY);
+
+export const env = {
+  API_BASE: (clean(ENV_API_BASE) || devApiBase).replace(/\/+$/, ''),
+
+  // Mappls issues one static key per project that serves both the map SDK and
+  // the REST APIs, so the map SDK key is the REST key.
+  MAPPLS_MAP_SDK_KEY: restKey,
+  MAPPLS_REST_API_KEY: restKey,
+  MAPPLS_CLIENT_ID: clean(MAPPLS_CLIENT_ID),
+  MAPPLS_CLIENT_SECRET: clean(MAPPLS_CLIENT_SECRET),
 };
 
 export function assertEnv(): void {
   const missing: string[] = [];
-  if (!env.MAPPLS_MAP_SDK_KEY) missing.push('MAPPLS_MAP_SDK_KEY');
-  if (!env.MAPPLS_REST_API_KEY) missing.push('MAPPLS_REST_API_KEY');
+  if (!env.MAPPLS_REST_API_KEY) missing.push('MAPPLS_REST_KEY');
   if (!env.MAPPLS_CLIENT_ID) missing.push('MAPPLS_CLIENT_ID');
   if (!env.MAPPLS_CLIENT_SECRET) missing.push('MAPPLS_CLIENT_SECRET');
   if (missing.length) {

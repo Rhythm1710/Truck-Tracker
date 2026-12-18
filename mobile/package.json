@@ -40,6 +40,7 @@
     "eslint": "^9.39.4",
     "jest": "^30.4.2",
     "prettier": "3.8.3",
+    "react-native-dotenv": "^5.0.0",
     "react-test-renderer": "^19.2.3",
     "typescript": "6.0.3"
   },
