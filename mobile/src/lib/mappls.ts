@@ -22,6 +22,7 @@ type MapplsGL = {
   setAtlasClientId?: (k: string) => void;
   setAtlasClientSecret?: (k: string) => void;
   isUsingRasterStyle?: () => Promise<boolean>;
+  Logger?: { setLogCallback?: (cb: (log: { message: string; level: string; tag?: string }) => boolean) => void };
   MapView: React.ComponentType<any>;
   Camera: React.ComponentType<any>;
   PointAnnotation: React.ComponentType<any>;
@@ -59,6 +60,19 @@ export function initMappls(): boolean {
     console.warn('[mappls] native module not available — map will use fallback');
     return false;
   }
+  // The v2 SDK boots each MapView with a placeholder style before the Mappls
+  // style arrives from the config-file auth; that first load logs
+  // "loading style failed: unsupported URL" as an error even though the real
+  // style then loads fine. Downgrade only that message so dev builds don't
+  // show a red LogBox; every other Mappls log keeps its default handling.
+  gl.Logger?.setLogCallback?.((log) => {
+    if (log.message?.includes('loading style failed: unsupported URL')) {
+      // eslint-disable-next-line no-console
+      console.log('[mappls] placeholder style skipped (expected during setup)');
+      return true;
+    }
+    return false;
+  });
   try {
     if (hasLegacyKeySetters(gl)) {
       gl.setMapSDKKey!(env.MAPPLS_MAP_SDK_KEY);
