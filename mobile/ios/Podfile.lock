@@ -2109,7 +2109,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - RNSVG (15.12.1):
+  - RNSVG (15.16.2):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2130,9 +2130,9 @@ PODS:
     - ReactCommon/turbomodule/bridging
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
-    - RNSVG/common (= 15.12.1)
+    - RNSVG/common (= 15.16.2)
     - Yoga
-  - RNSVG/common (15.12.1):
+  - RNSVG/common (15.16.2):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2528,7 +2528,7 @@ SPEC CHECKSUMS:
   RNFBApp: 3b942e786ca88524ba17df665a1a360fb3eee525
   RNFBAuth: 0db5e726741dfaa537fd6fff68010c591b7fd56e
   RNScreens: 8d318eb8905fa1d3439a1ce5d567f82ae8245657
-  RNSVG: 79f491f4e5372962127d9d0dc6f6072f878e3337
+  RNSVG: f48b0f02612ae85ad9f3af5dbf2f9df39a88c011
   Yoga: e240fec777ff1f21ef42ccebbb44b6d262125855
 
 PODFILE CHECKSUM: 9e090654f513b27ae9c15bab57d17f1b1b454f5d
