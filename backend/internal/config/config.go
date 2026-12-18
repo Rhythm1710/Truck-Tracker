@@ -138,6 +138,10 @@ func defaultAllowedOrigins() []string {
 		"https://trucktracker.rhythmarora.dev",
 		"http://localhost:8081",
 		"http://localhost:19006",
+		// The iOS app reaches the API through an SSH tunnel on the Mac, and
+		// React Native's WebSocket sends the ws URL's own origin.
+		"http://localhost:8080",
+		"http://127.0.0.1:8080",
 	}
 }
 

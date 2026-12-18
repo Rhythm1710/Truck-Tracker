@@ -94,7 +94,8 @@ func NewHub(b *bus.Bus, secret string, log *slog.Logger, st *store.Store, m *met
 }
 
 // originAllowed accepts a missing Origin and rejects any other value that is
-// not on the hub allowlist. Browser upgrades send Origin; the native app does not.
+// not on the hub allowlist. Browsers send Origin, and so does React Native's
+// iOS WebSocket (it sends the ws URL's own origin, e.g. http://localhost:8080).
 func (h *Hub) originAllowed(r *http.Request) bool {
 	return config.OriginAllowed(r.Header.Get("Origin"), h.allowedOrigins)
 }
