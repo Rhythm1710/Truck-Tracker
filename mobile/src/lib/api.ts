@@ -3,9 +3,12 @@
  */
 import { useAuthStore } from '../store/auth';
 import { env } from './env';
-import type { ExchangeResponse, TruckSummary, Position, Trip, Stop, FleetAlert } from './types';
+import type { ExchangeResponse, TruckSummary, Position, Trip, Stop, FleetAlert, Geofence } from './types';
 
-const BASE_URL = env.API_BASE.replace(/\/$/, '');
+function baseUrl() {
+  const override = (globalThis as { __TRUCK_API_BASE__?: string }).__TRUCK_API_BASE__;
+  return (override || env.API_BASE).replace(/\/$/, '');
+}
 
 export class ApiError extends Error {
   status: number;
@@ -21,7 +24,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
-  const res = await fetch(`${BASE_URL}${path}`, { ...init, headers });
+  const res = await fetch(`${baseUrl()}${path}`, { ...init, headers });
   if (!res.ok) {
     // 401 → token expired or invalid; clear session so navigator flips to Login.
     if (res.status === 401) {
@@ -78,11 +81,33 @@ export function acknowledgeAlert(id: string) {
   return request<FleetAlert>(`/v1/alerts/${encodeURIComponent(id)}/ack`, { method: 'POST' });
 }
 
+export interface GeofenceInput {
+  name: string;
+  lat: number;
+  lng: number;
+  radiusM: number;
+}
+
+export function listGeofences() {
+  return request<Geofence[]>('/v1/geofences');
+}
+
+export function createGeofence(body: GeofenceInput) {
+  return request<Geofence>('/v1/geofences', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteGeofence(id: string) {
+  return request<void>(`/v1/geofences/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
 // --- WS URL helper ---
 
 export function liveWebSocketURL() {
   const token = useAuthStore.getState().apiToken ?? '';
-  const httpUrl = new URL(`${BASE_URL}/v1/live`);
+  const httpUrl = new URL(`${baseUrl()}/v1/live`);
   // URL.protocol is read-only in the TypeScript DOM lib. Rewriting the
   // scheme keeps http→ws and https→wss without assigning the property.
   const wsUrl = new URL(httpUrl.href.replace(/^http/, 'ws'));

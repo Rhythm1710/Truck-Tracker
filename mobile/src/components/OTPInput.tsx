@@ -14,7 +14,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { isOtpComplete, sanitizeOtp } from '../lib/otp';
-import { colors, fontSize, fontWeight, radius, spacing } from '../theme';
+import { colors, font, fontSize, fontWeight, radius, spacing } from '../theme';
 
 interface Props {
   value: string;
@@ -112,13 +112,14 @@ const styles = StyleSheet.create({
   cellActive: {
     borderColor: colors.primary,
     backgroundColor: '#fff',
-    shadowColor: '#1E40AF',
+    shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.15,
     shadowRadius: 3,
     elevation: 2,
   },
   digit: {
+    fontFamily: font.bold,
     fontSize: fontSize.display,
     fontWeight: fontWeight.bold,
     letterSpacing: -0.5,

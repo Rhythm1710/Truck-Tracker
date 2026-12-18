@@ -21,6 +21,9 @@ type MapplsGL = {
   MapView: React.ComponentType<any>;
   Camera: React.ComponentType<any>;
   PointAnnotation: React.ComponentType<any>;
+  ShapeSource?: React.ComponentType<any>;
+  FillLayer?: React.ComponentType<any>;
+  LineLayer?: React.ComponentType<any>;
   UserLocation?: React.ComponentType<any>;
 };
 
@@ -71,5 +74,9 @@ export function getMappls(): MapplsGL | null {
 }
 
 export function isMapplsReady(): boolean {
-  return initialized;
+  if (!initialized) return false;
+  // iOS reads license files bundled with the app. Android needs the JS key;
+  // without it the styled grid is the map, still plotted from live coordinates.
+  if (Platform.OS === 'ios') return true;
+  return env.MAPPLS_MAP_SDK_KEY.length > 0;
 }

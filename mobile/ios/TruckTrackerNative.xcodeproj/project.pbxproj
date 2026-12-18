@@ -23,6 +23,10 @@
 		C30519F22FCDC2CB0081DFB0 /* app1780074734448i1980593416.i.olf in Resources */ = {isa = PBXBuildFile; fileRef = C30519EF2FCDC2CB0081DFB0 /* app1780074734448i1980593416.i.olf */; };
 		C30519F62FCDC3870081DFB0 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = C30519F52FCDC3870081DFB0 /* GoogleService-Info.plist */; };
 		C3D31E6E2FCDDAE300B1A174 /* client_844060836737-2mcprmtegitvqsmr90iod7b7el7gjls1.apps.googleusercontent.com.plist in Resources */ = {isa = PBXBuildFile; fileRef = C3D31E6D2FCDDAE300B1A174 /* client_844060836737-2mcprmtegitvqsmr90iod7b7el7gjls1.apps.googleusercontent.com.plist */; };
+		F0E700012FCDC3870081DF01 /* DMSans-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0E700012FCDC3870081DF11 /* DMSans-Regular.ttf */; };
+		F0E700012FCDC3870081DF02 /* DMSans-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0E700012FCDC3870081DF12 /* DMSans-Medium.ttf */; };
+		F0E700012FCDC3870081DF03 /* DMSans-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0E700012FCDC3870081DF13 /* DMSans-SemiBold.ttf */; };
+		F0E700012FCDC3870081DF04 /* DMSans-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0E700012FCDC3870081DF14 /* DMSans-Bold.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -40,6 +44,10 @@
 		C30519F52FCDC3870081DFB0 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		C3D31E6D2FCDDAE300B1A174 /* client_844060836737-2mcprmtegitvqsmr90iod7b7el7gjls1.apps.googleusercontent.com.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "client_844060836737-2mcprmtegitvqsmr90iod7b7el7gjls1.apps.googleusercontent.com.plist"; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
+		F0E700012FCDC3870081DF11 /* DMSans-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "DMSans-Regular.ttf"; path = "TruckTrackerNative/Fonts/DMSans-Regular.ttf"; sourceTree = "<group>"; };
+		F0E700012FCDC3870081DF12 /* DMSans-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "DMSans-Medium.ttf"; path = "TruckTrackerNative/Fonts/DMSans-Medium.ttf"; sourceTree = "<group>"; };
+		F0E700012FCDC3870081DF13 /* DMSans-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "DMSans-SemiBold.ttf"; path = "TruckTrackerNative/Fonts/DMSans-SemiBold.ttf"; sourceTree = "<group>"; };
+		F0E700012FCDC3870081DF14 /* DMSans-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "DMSans-Bold.ttf"; path = "TruckTrackerNative/Fonts/DMSans-Bold.ttf"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -72,6 +80,10 @@
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
 				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
+				F0E700012FCDC3870081DF11 /* DMSans-Regular.ttf */,
+				F0E700012FCDC3870081DF12 /* DMSans-Medium.ttf */,
+				F0E700012FCDC3870081DF13 /* DMSans-SemiBold.ttf */,
+				F0E700012FCDC3870081DF14 /* DMSans-Bold.ttf */,
 			);
 			name = TruckTrackerNative;
 			sourceTree = "<group>";
@@ -218,6 +230,10 @@
 				C30519F22FCDC2CB0081DFB0 /* app1780074734448i1980593416.i.olf in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				A5EDC8BCC57EC719A7147A3C /* PrivacyInfo.xcprivacy in Resources */,
+				F0E700012FCDC3870081DF01 /* DMSans-Regular.ttf in Resources */,
+				F0E700012FCDC3870081DF02 /* DMSans-Medium.ttf in Resources */,
+				F0E700012FCDC3870081DF03 /* DMSans-SemiBold.ttf in Resources */,
+				F0E700012FCDC3870081DF04 /* DMSans-Bold.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
