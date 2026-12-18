@@ -12,13 +12,13 @@
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
 		A5EDC8BCC57EC719A7147A3C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
-		C30519E02FC9C7F10081DFB0 /* MapplsLMS in Frameworks */ = {isa = PBXBuildFile; productRef = CC44F91C55DB6A913BBA06B6 /* MapplsLMS */; };
-		C30519E12FC9C7F10081DFB0 /* MapplsAPICore in Frameworks */ = {isa = PBXBuildFile; productRef = 54CB8B12839482A5F519BAA7 /* MapplsAPICore */; };
-		C30519E22FC9C7F10081DFB0 /* MapplsAPIKit in Frameworks */ = {isa = PBXBuildFile; productRef = D84BF7FDAA95B40F545B1629 /* MapplsAPIKit */; };
-		C30519E32FC9C7F10081DFB0 /* MapplsMap in Frameworks */ = {isa = PBXBuildFile; productRef = 817238C98891BC41A82057C2 /* MapplsMap */; };
-		C30519E42FC9C7F10081DFB0 /* MapplsAnnotationExtension in Frameworks */ = {isa = PBXBuildFile; productRef = EEF17784036ADC760AEEBC28 /* MapplsAnnotationExtension */; };
-		C30519E52FC9C7F10081DFB0 /* MapplsGeoanalytics in Frameworks */ = {isa = PBXBuildFile; productRef = AEBA7BFF41C48D16745A9A4F /* MapplsGeoanalytics */; };
-		C30519E62FC9C7F10081DFB0 /* MapplsFeedbackKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0A3A3E39F4B1D59921F94D71 /* MapplsFeedbackKit */; };
+		C30519E02FC9C7F10081DFB0 /* MapplsLMS in Frameworks */ = {isa = PBXBuildFile; productRef = 58828AA06B3A1689A5EBC264 /* MapplsLMS */; };
+		C30519E12FC9C7F10081DFB0 /* MapplsAPICore in Frameworks */ = {isa = PBXBuildFile; productRef = 18BC4CC0747990EC56495FEA /* MapplsAPICore */; };
+		C30519E22FC9C7F10081DFB0 /* MapplsAPIKit in Frameworks */ = {isa = PBXBuildFile; productRef = F1A558A195170AC9E570B05B /* MapplsAPIKit */; };
+		C30519E32FC9C7F10081DFB0 /* MapplsMap in Frameworks */ = {isa = PBXBuildFile; productRef = CC9968767DAF07518B6FD2B5 /* MapplsMap */; };
+		C30519E42FC9C7F10081DFB0 /* MapplsAnnotationExtension in Frameworks */ = {isa = PBXBuildFile; productRef = EBE8E85B41CCD2D6C8A0E7FE /* MapplsAnnotationExtension */; };
+		C30519E52FC9C7F10081DFB0 /* MapplsGeoanalytics in Frameworks */ = {isa = PBXBuildFile; productRef = 27B0BEC40696AB95061DDFA5 /* MapplsGeoanalytics */; };
+		C30519E62FC9C7F10081DFB0 /* MapplsFeedbackKit in Frameworks */ = {isa = PBXBuildFile; productRef = 7B65E09E24F8FDA81F4B6B22 /* MapplsFeedbackKit */; };
 		C30519F12FCDC2CB0081DFB0 /* app1780074734448i1980593416.i.conf in Resources */ = {isa = PBXBuildFile; fileRef = C30519EE2FCDC2CB0081DFB0 /* app1780074734448i1980593416.i.conf */; };
 		C30519F22FCDC2CB0081DFB0 /* app1780074734448i1980593416.i.olf in Resources */ = {isa = PBXBuildFile; fileRef = C30519EF2FCDC2CB0081DFB0 /* app1780074734448i1980593416.i.olf */; };
 		C30519F62FCDC3870081DFB0 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = C30519F52FCDC3870081DFB0 /* GoogleService-Info.plist */; };
@@ -617,28 +617,12 @@
 				version = 2.0.1;
 			};
 		};
-		07E8E355899B79FBF36346DF /* XCRemoteSwiftPackageReference "mappls-lms-ios-distribution-base" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/mappls-api/mappls-lms-ios-distribution-base";
-			requirement = {
-				kind = exactVersion;
-				version = 2.0.1;
-			};
-		};
 		0C04844B346ABCD68721D85E /* XCRemoteSwiftPackageReference "mappls-annotation-extension-ios-distribution-base" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/mappls-api/mappls-annotation-extension-ios-distribution-base";
 			requirement = {
 				kind = exactVersion;
 				version = 2.0.0;
-			};
-		};
-		2A03D67EBD5710A99E4A03AC /* XCRemoteSwiftPackageReference "mappls-api-kit-ios-distribution-base" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/mappls-api/mappls-api-kit-ios-distribution-base";
-			requirement = {
-				kind = exactVersion;
-				version = 3.0.3;
 			};
 		};
 		3327C2A76E0E5636A57C824B /* XCRemoteSwiftPackageReference "mappls-feedback-kit-ios-distribution-base" */ = {
@@ -673,22 +657,6 @@
 				version = 2.0.5;
 			};
 		};
-		817C1C6AED74CD28DE77AE8D /* XCRemoteSwiftPackageReference "mappls-annotation-extension-ios-distribution-base" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/mappls-api/mappls-annotation-extension-ios-distribution-base";
-			requirement = {
-				kind = exactVersion;
-				version = 2.0.0;
-			};
-		};
-		84A103C199BC3AD5DD75D0EC /* XCRemoteSwiftPackageReference "mappls-feedback-kit-ios-distribution-base" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/mappls-api/mappls-feedback-kit-ios-distribution-base";
-			requirement = {
-				kind = exactVersion;
-				version = 3.0.0;
-			};
-		};
 		8AC5F73E1C73B3B4342C083B /* XCRemoteSwiftPackageReference "mappls-map-ios-distribution-base" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/mappls-api/mappls-map-ios-distribution-base";
@@ -697,38 +665,9 @@
 				version = 6.1.1;
 			};
 		};
-		954CBFC26B6BA039001D01E3 /* XCRemoteSwiftPackageReference "mappls-map-ios-distribution-base" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/mappls-api/mappls-map-ios-distribution-base";
-			requirement = {
-				kind = exactVersion;
-				version = 6.1.1;
-			};
-		};
-		C4A1C0657D7078DA9569DBE5 /* XCRemoteSwiftPackageReference "mappls-api-core-ios-distribution" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/mappls-api/mappls-api-core-ios-distribution";
-			requirement = {
-				kind = exactVersion;
-				version = 2.0.5;
-			};
-		};
-		E5D318361B8C3E45773D0486 /* XCRemoteSwiftPackageReference "mappls-geoanalytics-ios-distribution-base" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/mappls-api/mappls-geoanalytics-ios-distribution-base";
-			requirement = {
-				kind = exactVersion;
-				version = 2.0.0;
-			};
-		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		0A3A3E39F4B1D59921F94D71 /* MapplsFeedbackKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 84A103C199BC3AD5DD75D0EC /* XCRemoteSwiftPackageReference "mappls-feedback-kit-ios-distribution-base" */;
-			productName = MapplsFeedbackKit;
-		};
 		18BC4CC0747990EC56495FEA /* MapplsAPICore */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 7ED8D1FD6C8B62D20E90276C /* XCRemoteSwiftPackageReference "mappls-api-core-ios-distribution" */;
@@ -738,11 +677,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 5735C84615A468BB8B28CBAE /* XCRemoteSwiftPackageReference "mappls-geoanalytics-ios-distribution-base" */;
 			productName = MapplsGeoanalytics;
-		};
-		54CB8B12839482A5F519BAA7 /* MapplsAPICore */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = C4A1C0657D7078DA9569DBE5 /* XCRemoteSwiftPackageReference "mappls-api-core-ios-distribution" */;
-			productName = MapplsAPICore;
 		};
 		58828AA06B3A1689A5EBC264 /* MapplsLMS */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -754,39 +688,14 @@
 			package = 3327C2A76E0E5636A57C824B /* XCRemoteSwiftPackageReference "mappls-feedback-kit-ios-distribution-base" */;
 			productName = MapplsFeedbackKit;
 		};
-		817238C98891BC41A82057C2 /* MapplsMap */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 954CBFC26B6BA039001D01E3 /* XCRemoteSwiftPackageReference "mappls-map-ios-distribution-base" */;
-			productName = MapplsMap;
-		};
-		AEBA7BFF41C48D16745A9A4F /* MapplsGeoanalytics */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = E5D318361B8C3E45773D0486 /* XCRemoteSwiftPackageReference "mappls-geoanalytics-ios-distribution-base" */;
-			productName = MapplsGeoanalytics;
-		};
-		CC44F91C55DB6A913BBA06B6 /* MapplsLMS */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 07E8E355899B79FBF36346DF /* XCRemoteSwiftPackageReference "mappls-lms-ios-distribution-base" */;
-			productName = MapplsLMS;
-		};
 		CC9968767DAF07518B6FD2B5 /* MapplsMap */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 8AC5F73E1C73B3B4342C083B /* XCRemoteSwiftPackageReference "mappls-map-ios-distribution-base" */;
 			productName = MapplsMap;
 		};
-		D84BF7FDAA95B40F545B1629 /* MapplsAPIKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 2A03D67EBD5710A99E4A03AC /* XCRemoteSwiftPackageReference "mappls-api-kit-ios-distribution-base" */;
-			productName = MapplsAPIKit;
-		};
 		EBE8E85B41CCD2D6C8A0E7FE /* MapplsAnnotationExtension */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 0C04844B346ABCD68721D85E /* XCRemoteSwiftPackageReference "mappls-annotation-extension-ios-distribution-base" */;
-			productName = MapplsAnnotationExtension;
-		};
-		EEF17784036ADC760AEEBC28 /* MapplsAnnotationExtension */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 817C1C6AED74CD28DE77AE8D /* XCRemoteSwiftPackageReference "mappls-annotation-extension-ios-distribution-base" */;
 			productName = MapplsAnnotationExtension;
 		};
 		F1A558A195170AC9E570B05B /* MapplsAPIKit */ = {

@@ -11,6 +11,43 @@ prepare_react_native_project!
 use_frameworks! :linkage => :static
 $RNFirebaseAsStaticFramework = true
 
+# mappls-map-react-native's post_install compares `requirement[:version]`, but
+# Xcodeproj reads requirements back from project.pbxproj with string keys. The
+# lookup always misses, so every `pod install` deletes and re-adds the Mappls
+# Swift packages under new IDs and leaves the old objects orphaned in the app
+# project (the app's "Link Binary" phase kept pointing at those stale objects).
+# Normalise the keys so existing references are reused, re-point linked
+# products at the live dependencies, then drop the leftover orphans.
+def stabilize_mappls_spm_references(installer)
+  pkg_class = Xcodeproj::Project::Object::XCRemoteSwiftPackageReference
+  dep_class = Xcodeproj::Project::Object::XCSwiftPackageProductDependency
+  projects = [installer.pods_project] + installer.aggregate_targets.map(&:user_project).compact.uniq
+  projects.uniq.each do |project|
+    live_pkgs = project.root_object.package_references.to_a
+    live_pkgs.grep(pkg_class).each do |pkg|
+      next unless pkg.requirement
+      pkg.requirement = pkg.requirement.each_with_object({}) { |(k, v), h| h[k.to_sym] = v }
+    end
+
+    project.native_targets.each do |target|
+      live_deps = target.package_product_dependencies.to_a
+      target.build_phases.flat_map(&:files).each do |build_file|
+        ref = build_file.product_ref
+        next if ref.nil? || live_deps.include?(ref)
+        replacement = live_deps.find { |d| d.product_name == ref.product_name }
+        build_file.product_ref = replacement if replacement
+      end
+    end
+
+    used_deps = project.native_targets.flat_map { |t| t.package_product_dependencies.to_a } +
+                project.objects.grep(Xcodeproj::Project::Object::PBXBuildFile).map(&:product_ref).compact
+    project.objects.grep(dep_class).reject { |d| used_deps.include?(d) }.each(&:remove_from_project)
+
+    used_pkgs = live_pkgs + project.objects.grep(dep_class).map(&:package).compact
+    project.objects.grep(pkg_class).reject { |p| used_pkgs.include?(p) }.each(&:remove_from_project)
+  end
+end
+
 target 'TruckTrackerNative' do
   config = use_native_modules!
 
@@ -38,6 +75,7 @@ target 'TruckTrackerNative' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+    stabilize_mappls_spm_references(installer)
     $MAPPLS_MAPS.post_install(installer)
     installer.pods_project.targets.each do |target|
       target.build_configurations.each do |config|
