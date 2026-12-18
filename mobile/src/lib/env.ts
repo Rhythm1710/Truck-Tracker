@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 /**
  * Mobile runtime config.
  *
@@ -11,7 +13,12 @@
  *   - Real device on LAN → http://<your-mac-LAN-ip>:8080
  */
 export const env = {
-  API_BASE: 'http://10.0.2.2:8080',
+  // 10.0.2.2 is the Android emulator's alias for the host machine; it does
+  // not resolve in the iOS simulator, which shares the Mac's localhost.
+  API_BASE: Platform.select({
+    android: 'http://10.0.2.2:8080',
+    default: 'http://localhost:8080',
+  }),
 
   // Paste the rotated Mappls keys here. NEVER commit this file with real values.
   MAPPLS_MAP_SDK_KEY: '',
