@@ -32,6 +32,10 @@ type Config struct {
 	// are always allowed.
 	AllowedOrigins []string `envconfig:"ALLOWED_ORIGINS"`
 
+	// AllowedPhones restricts who may sign in: E.164 numbers, comma-separated
+	// (e.g. +919876543210). Unset or blank allows any verified Firebase phone.
+	AllowedPhones []string `envconfig:"ALLOWED_PHONES"`
+
 	// Optional: when true, mount /metrics. Default off in case the deploy is
 	// behind a shared LB and the operator wants to keep metrics private.
 	MetricsEnabled bool `envconfig:"METRICS_ENABLED" default:"true"`
@@ -105,6 +109,7 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	c.AllowedOrigins = normalizeOrigins(c.AllowedOrigins)
+	c.AllowedPhones = normalizePhones(c.AllowedPhones)
 	if len(c.AllowedOrigins) == 0 {
 		c.AllowedOrigins = defaultAllowedOrigins()
 	}
@@ -112,6 +117,19 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	return c, nil
+}
+
+// normalizePhones strips spaces and dashes and drops blanks so
+// "+91 98765-43210" and "+919876543210" match the same Firebase phone.
+func normalizePhones(in []string) []string {
+	out := make([]string, 0, len(in))
+	for _, p := range in {
+		p = strings.NewReplacer(" ", "", "-", "").Replace(strings.TrimSpace(p))
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // defaultAllowedOrigins is the allowlist when ALLOWED_ORIGINS is unset.

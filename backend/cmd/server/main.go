@@ -139,6 +139,7 @@ func main() {
 		Log:            log,
 		MetricsHandler: metricsHandler,
 		AllowedOrigins: cfg.AllowedOrigins,
+		AllowedPhones:  cfg.AllowedPhones,
 	})
 	httpSrv := &http.Server{
 		Addr:              cfg.HTTPAddr,
@@ -151,7 +152,10 @@ func main() {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		log.Info("http: listening", "addr", cfg.HTTPAddr, "metrics", cfg.MetricsEnabled, "allowed_origins", cfg.AllowedOrigins)
+		if len(cfg.AllowedPhones) == 0 {
+			log.Warn("auth: ALLOWED_PHONES is empty; any verified phone can sign in")
+		}
+		log.Info("http: listening", "addr", cfg.HTTPAddr, "allowed_phones", len(cfg.AllowedPhones), "metrics", cfg.MetricsEnabled, "allowed_origins", cfg.AllowedOrigins)
 		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Error("http", "err", err)
 			cancel()

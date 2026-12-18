@@ -57,6 +57,9 @@ type Deps struct {
 	// AllowedOrigins is the browser Origin allowlist. Empty rejects every
 	// non-empty Origin. Requests with no Origin header are allowed.
 	AllowedOrigins []string
+	// AllowedPhones, when non-empty, is the only set of phone numbers that may
+	// exchange a Firebase token for an app token.
+	AllowedPhones []string
 }
 
 func NewRouter(d Deps) http.Handler {
@@ -166,6 +169,12 @@ func (d Deps) exchangeHandler() http.HandlerFunc {
 		if err != nil {
 			log.Warn("auth: firebase verify failed", "err", err)
 			writeErr(w, http.StatusUnauthorized, "invalid firebase token")
+			return
+		}
+
+		if !phoneAllowed(d.AllowedPhones, phone) {
+			log.Warn("auth: phone not on allowlist")
+			writeErr(w, http.StatusForbidden, "phone not allowed")
 			return
 		}
 
