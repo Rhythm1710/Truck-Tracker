@@ -71,6 +71,8 @@ func TestLoad_DefaultAllowedOrigins(t *testing.T) {
 		"https://trucktracker.rhythmarora.dev",
 		"http://localhost:8081",
 		"http://localhost:19006",
+		"http://localhost:8080",
+		"http://127.0.0.1:8080",
 	}
 	if !slices.Equal(cfg.AllowedOrigins, want) {
 		t.Fatalf("AllowedOrigins = %#v, want %#v", cfg.AllowedOrigins, want)
