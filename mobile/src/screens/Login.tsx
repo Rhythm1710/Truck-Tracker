@@ -24,7 +24,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getIdToken, FirebaseAuthTypes } from '@react-native-firebase/auth';
 
 import { colors, font, fontSize, fontWeight, radius, spacing } from '../theme';
-import { exchangeFirebaseToken } from '../lib/api';
+import { ApiError, exchangeFirebaseToken } from '../lib/api';
 import { useAuthStore } from '../store/auth';
 import { OTPInput } from '../components/OTPInput';
 import { haptics } from '../lib/haptics';
@@ -249,6 +249,15 @@ export function LoginScreen() {
 
 // Convert a Firebase auth error into a one-sentence, senior-friendly message.
 function humanizeAuthError(err: any): string | null {
+  if (err instanceof ApiError) {
+    if (err.status === 401) return 'We couldn\'t sign you in right now. Please try again in a few minutes.';
+    if (err.status === 403) return 'This number isn\'t set up for Truck Tracker yet. Please contact support.';
+    if (err.status >= 500) return 'Our server is having trouble. Please try again shortly.';
+    return 'Something went wrong. Please try again.';
+  }
+  if (err instanceof TypeError && /network/i.test(String(err.message))) {
+    return 'Network problem. Check your internet connection.';
+  }
   const code = err?.code as string | undefined;
   switch (code) {
     case 'auth/invalid-phone-number':

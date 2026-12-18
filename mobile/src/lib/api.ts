@@ -31,7 +31,15 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       useAuthStore.getState().clear();
     }
     const body = await res.text().catch(() => '');
-    throw new ApiError(body || res.statusText, res.status);
+    // Backend errors are JSON like {"error":"..."}; surface just the message.
+    let message = body || res.statusText;
+    try {
+      const parsed = JSON.parse(body);
+      if (parsed && typeof parsed.error === 'string') message = parsed.error;
+    } catch {
+      // not JSON — keep raw text
+    }
+    throw new ApiError(message, res.status);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
